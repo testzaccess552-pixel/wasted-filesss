@@ -204,8 +204,8 @@
     {
       "path": "ResourcePack/entity/borya.entity.json",
       "kind": "text",
-      "bytes": 2489,
-      "lines": 75,
+      "bytes": 2080,
+      "lines": 67,
       "raw": "raw/ResourcePack/entity/borya.entity.json",
       "chunks": [
         "chunks/ResourcePack__entity__borya.entity.json.part01.txt"
@@ -224,8 +224,8 @@
     {
       "path": "ResourcePack/models/entity/borya.geo.json",
       "kind": "text",
-      "bytes": 10346,
-      "lines": 536,
+      "bytes": 10580,
+      "lines": 551,
       "raw": "raw/ResourcePack/models/entity/borya.geo.json",
       "chunks": [
         "chunks/ResourcePack__models__entity__borya.geo.json.part01.txt",

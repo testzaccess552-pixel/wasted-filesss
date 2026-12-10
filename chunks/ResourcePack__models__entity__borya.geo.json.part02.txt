@@ -1,9 +1,19 @@
 # ResourcePack/models/entity/borya.geo.json lines 251-500
+              "size": [
+                1.6,
+                2.1,
+                0.05
+              ],
               "uv": [
-                40,
+                44,
                 0
               ]
             }
+          ],
+          "scale": [
+            1,
+            0,
+            1
           ]
         },
         {
@@ -81,10 +91,15 @@
                 0.05
               ],
               "uv": [
-                44,
+                46,
                 0
               ]
             }
+          ],
+          "scale": [
+            0,
+            0,
+            0
           ]
         },
         {
@@ -234,18 +249,3 @@
                 32
               ],
               "inflate": 0.25
-            }
-          ]
-        },
-        {
-          "name": "leftLeg",
-          "parent": "waist",
-          "pivot": [
-            1.9,
-            12.0,
-            0.0
-          ],
-          "cubes": [
-            {
-              "origin": [
-                -0.1,
