@@ -1,4 +1,4 @@
-# ResourcePack/animation_controllers/borya.animation_controllers.json lines 1-111
+# ResourcePack/animation_controllers/borya.animation_controllers.json lines 1-113
 {
   "format_version": "1.10.0",
   "animation_controllers": {
@@ -6,21 +6,21 @@
       "initial_state": "default",
       "states": {
         "default": {
-          "animations": [],
           "transitions": [
             { "sleeping": "query.is_sleeping || query.variant == 2 || query.variant == 3" },
             { "sitting": "query.variant == 1" },
             { "breaking": "query.property('borya:action') == 1" },
             { "placing": "query.property('borya:action') == 2" },
             { "using": "query.property('borya:action') == 3" },
-            { "expression_blink": "query.property('borya:expression') == 1.0" },
-            { "expression_happy": "query.property('borya:expression') == 2.0" },
-            { "expression_angry": "query.property('borya:expression') == 3.0" },
-            { "expression_sleepy": "query.property('borya:expression') == 4.0" },
-            { "expression_curious": "query.property('borya:expression') == 5.0" }
+            { "expression_blink": "query.property('borya:expression') == 1" },
+            { "expression_happy": "query.property('borya:expression') == 2" },
+            { "expression_angry": "query.property('borya:expression') == 3" },
+            { "expression_sleepy": "query.property('borya:expression') == 4" },
+            { "expression_curious": "query.property('borya:expression') == 5" }
           ]
         },
         "breaking": {
+          "blend_transition": 0.05,
           "animations": [
             "look_at_target",
             "break"
@@ -30,6 +30,7 @@
           ]
         },
         "placing": {
+          "blend_transition": 0.05,
           "animations": [
             "look_at_target",
             "place"
@@ -39,6 +40,7 @@
           ]
         },
         "using": {
+          "blend_transition": 0.05,
           "animations": [
             "look_at_target",
             "use"
@@ -71,7 +73,7 @@
             "expression_blink"
           ],
           "transitions": [
-            { "default": "query.property('borya:expression') != 1.0" }
+            { "default": "query.property('borya:expression') != 1" }
           ]
         },
         "expression_happy": {
@@ -79,7 +81,7 @@
             "expression_happy"
           ],
           "transitions": [
-            { "default": "query.property('borya:expression') != 2.0" }
+            { "default": "query.property('borya:expression') != 2" }
           ]
         },
         "expression_angry": {
@@ -87,7 +89,7 @@
             "expression_angry"
           ],
           "transitions": [
-            { "default": "query.property('borya:expression') != 3.0" }
+            { "default": "query.property('borya:expression') != 3" }
           ]
         },
         "expression_sleepy": {
@@ -95,7 +97,7 @@
             "expression_sleepy"
           ],
           "transitions": [
-            { "default": "query.property('borya:expression') != 4.0" }
+            { "default": "query.property('borya:expression') != 4" }
           ]
         },
         "expression_curious": {
@@ -103,7 +105,7 @@
             "expression_curious"
           ],
           "transitions": [
-            { "default": "query.property('borya:expression') != 5.0" }
+            { "default": "query.property('borya:expression') != 5" }
           ]
         }
       }

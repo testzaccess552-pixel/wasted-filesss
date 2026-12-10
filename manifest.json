@@ -172,8 +172,8 @@
     {
       "path": "ResourcePack/animation_controllers/borya.animation_controllers.json",
       "kind": "text",
-      "bytes": 3419,
-      "lines": 111,
+      "bytes": 3479,
+      "lines": 113,
       "raw": "raw/ResourcePack/animation_controllers/borya.animation_controllers.json",
       "chunks": [
         "chunks/ResourcePack__animation_controllers__borya.animation_controllers.json.part01.txt"
