@@ -1,0 +1,4 @@
+# BehaviorPack/loot_tables/entities/borya_equipment.json lines 1-3
+{
+  "pools": []
+}

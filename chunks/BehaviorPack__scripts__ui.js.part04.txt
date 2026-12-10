@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ui.js lines 751-1000
+  if (res.selection === 0) return openBoryaBranch(player);
+  if (res.selection === 1) return openFightBranch(player);
+  if (res.selection === 2) return openMineBranch(player);
+
+  // Locked branches
+  const lockedNames = ["", "", "", "Animal Husbandry", "Gardening", "Friendship"];
+  const lockForm = new ActionFormData()
+    .title(`${lockedNames[res.selection]} (Locked)`)
+    .body("This skill tab is locked for a future update, just like in the Java Beta.")
+    .button("Back to Skills");
+  const r2 = await showExclusive(player, lockForm);
+  if (!r2.canceled) return openSkillsMenu(player);
+}
+
+async function openBoryaBranch(player) {
+  const state = getState();
+  const tierNames = ["", "Wooden", "Stone & Gold", "Iron", "Diamond", "Netherite"];
+  const body =
+    "Core milestones unlock naturally by playing together:\n\n" +
+    `\u00A7a[Unlocked]\u00A7r Tools — Current Tier: \u00A7e${tierNames[state.borya.toolsTier]}\u00A7r\n` +
+    `${state.borya.fightUnlocked ? "\u00A7a[Unlocked]" : "\u00A77[Locked]"}\u00A7r Fight — Unlocks combat & Fight branch\n` +
+    `${state.borya.mineUnlocked ? "\u00A7a[Unlocked]" : "\u00A77[Locked]"}\u00A7r Mine — Lets Borya follow underground & opens Mine branch\n` +
+    `${state.borya.gatheringUnlocked ? "\u00A7a[Unlocked]" : "\u00A77[Locked]"}\u00A7r Gathering — Crafts basic gear & tools on his own\n\n` +
+    "\u00A78[?] Agility — Still deciding what goes here (WIP)\n" +
+    "\u00A78[?] Stamina — Still deciding what goes here (WIP)\n" +
+    "\u00A78[?] Bag — Still deciding what goes here (WIP)\u00A7r";
+
+  const form = new ActionFormData()
+    .title("Borya Milestone Branch")
+    .body(body)
+    .button("Back to Skills");
+  const res = await showExclusive(player, form);
+  if (!res.canceled) return openSkillsMenu(player);
+}
+
+async function openFightBranch(player) {
+  const state = getState();
+  if (!state.borya.fightUnlocked) {
+    const locked = new ActionFormData()
+      .title("Fight Branch (Locked)")
+      .body("Borya hasn't unlocked combat yet! Fight mobs alongside Borya or keep surviving together to unlock the Fight branch.")
+      .button("Back to Skills");
+    const r = await showExclusive(player, locked);
+    if (!r.canceled) return openSkillsMenu(player);
+    return;
+  }
+
+  const nextNeed = FIGHT_XP_THRESHOLDS[state.fight.level] ?? "MAX";
+  const form = new ActionFormData()
+    .title("Fight Skills")
+    .body(`Combat Level: \u00A7e${state.fight.level}\u00A7r  |  XP: ${state.fight.xp}/${nextNeed}\nSkill Points Available: \u00A7a${state.fight.points}\u00A7r`);
+
+  for (const sk of FIGHT_SKILLS) {
+    const owned = hasFightSkill(state, sk.id);
+    const reqMet = !sk.req || hasFightSkill(state, sk.req);
+    const status = owned ? "\u00A7a[Unlocked]\u00A7r" : (reqMet && state.fight.points > 0 ? "\u00A7e[Buy: 1 pt]\u00A7r" : reqMet ? "\u00A77[Needs 1 pt]\u00A7r" : "\u00A78[Locked]\u00A7r");
+    form.button(`${status} ${sk.name}`);
+  }
+  form.button("Back to Skills");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled || res.selection === FIGHT_SKILLS.length) return openSkillsMenu(player);
+
+  const chosen = FIGHT_SKILLS[res.selection];
+  const borya = findBoryaEntity(state);
+  if (hasFightSkill(state, chosen.id)) {
+    player.sendMessage(`\u00A7a${chosen.name} is already unlocked: ${chosen.desc}`);
+  } else if (chosen.req && !hasFightSkill(state, chosen.req)) {
+    const reqName = FIGHT_SKILLS.find(s => s.id === chosen.req)?.name || chosen.req;
+    player.sendMessage(`\u00A7cRequires skill: «${reqName}» first.`);
+  } else if (state.fight.points <= 0) {
+    player.sendMessage("\u00A7eNot enough Fight skill points! Defeat hostile mobs with Borya.");
+  } else {
+    state.fight.points -= 1;
+    state.fight.unlocked.push(chosen.id);
+    saveState();
+    if (borya) {
+      syncBoryaBehavior(borya, state);
+      playBoryaSound(borya, "borya.skills.purr");
+    }
+    player.sendMessage(`\u00A7aUnlocked Fight Skill: \u00A7e${chosen.name}\u00A7a! (${chosen.desc})`);
+  }
+  return openFightBranch(player);
+}
+
+async function openMineBranch(player) {
+  const state = getState();
+  if (!state.borya.mineUnlocked) {
+    const locked = new ActionFormData()
+      .title("Mine Branch (Locked)")
+      .body("Take Borya underground and mine ore where he can watch you! Once he learns (or asks you via [R]), the Mine branch opens.")
+      .button("Back to Skills");
+    const r = await showExclusive(player, locked);
+    if (!r.canceled) return openSkillsMenu(player);
+    return;
+  }
+
+  const nextNeed = MINE_XP_THRESHOLDS[state.mine.level] ?? "MAX";
+  const form = new ActionFormData()
+    .title("Mine Skills")
+    .body(`Mine Level: \u00A7e${state.mine.level}\u00A7r  |  XP: ${state.mine.xp}/${nextNeed}\nSkill Points Available: \u00A7a${state.mine.points}\u00A7r`);
+
+  for (const sk of MINE_SKILLS) {
+    const owned = hasMineSkill(state, sk.id);
+    const reqMet = !sk.req || hasMineSkill(state, sk.req);
+    const status = owned ? "\u00A7a[Unlocked]\u00A7r" : sk.auto ? "\u00A77[Auto in mine]\u00A7r" : (reqMet && state.mine.points > 0 ? "\u00A7e[Buy: 1 pt]\u00A7r" : reqMet ? "\u00A77[Needs 1 pt]\u00A7r" : "\u00A78[Locked]\u00A7r");
+    form.button(`${status} ${sk.name}`);
+  }
+  form.button("Back to Skills");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled || res.selection === MINE_SKILLS.length) return openSkillsMenu(player);
+
+  const chosen = MINE_SKILLS[res.selection];
+  const borya = findBoryaEntity(state);
+  if (hasMineSkill(state, chosen.id)) {
+    player.sendMessage(`\u00A7a${chosen.name} is already unlocked: ${chosen.desc}`);
+  } else if (chosen.auto) {
+    player.sendMessage("\u00A7eWooden Pickaxe unlocks automatically while mining underground with Borya!");
+  } else if (chosen.req && !hasMineSkill(state, chosen.req)) {
+    const reqName = MINE_SKILLS.find(s => s.id === chosen.req)?.name || chosen.req;
+    player.sendMessage(`\u00A7cRequires skill: «${reqName}» first.`);
+  } else if (state.mine.points <= 0) {
+    player.sendMessage("\u00A7eNot enough Mine skill points! Mine ores together underground.");
+  } else {
+    state.mine.points -= 1;
+    state.mine.unlocked.push(chosen.id);
+    saveState();
+    if (borya) playBoryaSound(borya, "borya.skills.purr");
+    player.sendMessage(`\u00A7aUnlocked Mine Skill: \u00A7e${chosen.name}\u00A7a! (${chosen.desc})`);
+  }
+  return openMineBranch(player);
+}
+
+async function openRecoveryMenu(player) {
+  const state = getState();
+  const form = new ActionFormData()
+    .title("[B] Recovery & Diagnostics")
+    .body("Unfreeze Borya if stuck or mark a diagnostic snapshot.")
+    .button("Wake & Teleport Borya to Me\n(Same as /borya:wake)", "textures/items/ender_pearl")
+    .button("Wake Borya in Place\n(Unfreeze without teleport)", "textures/items/feather")
+    .button("Mark Something Odd\n(Save diagnostic world snapshot)", "textures/items/book_writable")
+    .button("Back");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled || res.selection === 3) return openCompanionHub(player);
+
+  if (res.selection === 0) {
+    recoverBorya(player, true);
+    return;
+  }
+  if (res.selection === 1) {
+    recoverBorya(player, false);
+    return;
+  }
+  if (res.selection === 2) {
+    const modal = new ModalFormData()
+      .title("Mark Something Odd")
+      .textField("What happened?", "Describe odd pathing or behavior (optional)", { defaultValue: "" });
+    const mRes = await showExclusive(player, modal);
+    if (mRes.canceled) return;
+    const note = String(mRes.formValues?.[0] || "").trim();
+    const borya = findBoryaEntity(state);
+    state.marks.push({
+      tick: system.currentTick,
+      note,
+      task: state.task,
+      mode: state.mode,
+      boryaPos: borya ? borya.location : state.lastKnownPos,
+      playerPos: player.location,
+      meters: { ...state.meters }
+    });
+    saveState();
+    player.sendMessage(`\u00A7aMark #${state.marks.length} saved${note ? `: "${note}"` : ""}.`);
+  }
+}
+
+/**
+ * Phase 2 — chat menu: 12 questions Borya answers in character.
+ */
+export async function openChatMenu(player, borya, state) {
+  state = state || getState();
+  borya = borya || findBoryaEntity(state);
+  if (!borya || !borya.isValid) {
+    player.sendMessage("\u00A7eBorya isn't loaded nearby. Use [B] Emergency Wake / Unstuck if lost!");
+    return;
+  }
+  const form = new ActionFormData()
+    .title("Chat with Borya")
+    .body("Pick a question. Borya answers in his own words.");
+
+  for (const qa of CHAT_QA) form.button(qa.q);
+  form.button("Back to Action Wheel");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;
+  if (res.selection === CHAT_QA.length) return openActionWheel(player);
+
+  const qa = CHAT_QA[res.selection];
+  if (!qa) return;
+
+  sayText(borya, qa.a, { cooldownKey: `chat_${res.selection}` });
+
+  const answer = new ActionFormData()
+    .title(qa.q)
+    .body(`\u00A7eBorya:\u00A7r ${qa.a}`)
+    .button("Ask another question")
+    .button("Back to Action Wheel");
+
+  const r2 = await showExclusive(player, answer);
+  if (r2.canceled) return;
+  if (r2.selection === 0) return openChatMenu(player, borya, state);
+  return openActionWheel(player);
+}
+
+/**
+ * Phase 2 — action menu: five things Borya can do right now.
+ */
+export async function openActionMenu(player, borya, state) {
+  state = state || getState();
+  borya = borya || findBoryaEntity(state);
+  const tick = system.currentTick;
+  const form = new ActionFormData()
+    .title("Actions")
+    .body("Pick one of five actions. Borya carries it out immediately.")
+    .button("1. Come back to me", "textures/items/ender_pearl")
+    .button("2. Chop wood", "textures/items/iron_axe")
+    .button("3. Mine ore", "textures/items/iron_pickaxe")
+    .button("4. Find food", "textures/items/beef_cooked")
+    .button("5. Craft tools at a table", "textures/items/crafting_table")
+    .button("Back to Action Wheel");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;
+  if (res.selection === 5) return openActionWheel(player);
+
+  if (!borya || !borya.isValid) {
+    player.sendMessage("\u00A7eBorya isn't loaded nearby. Use [B] Emergency Wake / Unstuck if lost!");
+    return;
+  }
+
+  if (!state.trustReady) {
+    const line = EARLY_TRUST_REFUSALS[Math.floor(Math.random() * EARLY_TRUST_REFUSALS.length)];
+    sayText(borya, line);
+    return;
+  }
+  if (isAngry(state, tick)) {
+    say(borya, "angry_refuse", { mad: true });
+    return;
+  }

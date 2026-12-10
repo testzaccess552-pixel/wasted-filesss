@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/gear.js lines 1-250
+import { ItemStack, EquipmentSlot, EntityComponentTypes, world, system } from "@minecraft/server";
+import {
+  BOOK_ITEM_ID,
+  getSwordTierLimit,
+  getArmorTierLimit,
+  getPickaxeTierLimit,
+  getToolTierLimit,
+  hasFightSkill,
+  saveState
+} from "./state.js";
+
+// Tier scale: 1=Wood, 2=Stone/Gold, 3=Iron, 4=Diamond, 5=Netherite
+export const SWORD_TIERS = {
+  "minecraft:wooden_sword": { tier: 1, tag: "деревянный", damage: 4 },
+  "minecraft:stone_sword": { tier: 2, tag: "каменный", damage: 5 },
+  "minecraft:golden_sword": { tier: 3, tag: "золотой", damage: 4 },
+  "minecraft:iron_sword": { tier: 3, tag: "железный", damage: 6 },
+  "minecraft:diamond_sword": { tier: 4, tag: "алмазный", damage: 7 },
+  "minecraft:netherite_sword": { tier: 5, tag: "незеритовый", damage: 8 }
+};
+
+export const PICKAXE_TIERS = {
+  "minecraft:wooden_pickaxe": { tier: 1, name: "Wooden Pickaxe" },
+  "minecraft:stone_pickaxe": { tier: 2, name: "Stone Pickaxe" },
+  "minecraft:golden_pickaxe": { tier: 2, name: "Gold Pickaxe" },
+  "minecraft:iron_pickaxe": { tier: 3, name: "Iron Pickaxe" },
+  "minecraft:diamond_pickaxe": { tier: 4, name: "Diamond Pickaxe" },
+  "minecraft:netherite_pickaxe": { tier: 5, name: "Netherite Pickaxe" }
+};
+
+export const AXE_TIERS = {
+  "minecraft:wooden_axe": 1,
+  "minecraft:stone_axe": 2,
+  "minecraft:golden_axe": 2,
+  "minecraft:iron_axe": 3,
+  "minecraft:diamond_axe": 4,
+  "minecraft:netherite_axe": 5
+};
+
+export const SHOVEL_TIERS = {
+  "minecraft:wooden_shovel": 1,
+  "minecraft:stone_shovel": 2,
+  "minecraft:golden_shovel": 2,
+  "minecraft:iron_shovel": 3,
+  "minecraft:diamond_shovel": 4,
+  "minecraft:netherite_shovel": 5
+};
+
+export const HOE_TIERS = {
+  "minecraft:wooden_hoe": 1,
+  "minecraft:stone_hoe": 2,
+  "minecraft:golden_hoe": 2,
+  "minecraft:iron_hoe": 3,
+  "minecraft:diamond_hoe": 4,
+  "minecraft:netherite_hoe": 5
+};
+
+export const ARMOR_ITEMS = {
+  "minecraft:leather_helmet": { slot: EquipmentSlot.Head, tier: 1, tag: "кожаная", def: 1 },
+  "minecraft:leather_chestplate": { slot: EquipmentSlot.Chest, tier: 1, tag: "кожаная", def: 3 },
+  "minecraft:leather_leggings": { slot: EquipmentSlot.Legs, tier: 1, tag: "кожаная", def: 2 },
+  "minecraft:leather_boots": { slot: EquipmentSlot.Feet, tier: 1, tag: "кожаная", def: 1 },
+
+  "minecraft:chainmail_helmet": { slot: EquipmentSlot.Head, tier: 1, tag: "кольчужная", def: 2 },
+  "minecraft:chainmail_chestplate": { slot: EquipmentSlot.Chest, tier: 1, tag: "кольчужная", def: 5 },
+  "minecraft:chainmail_leggings": { slot: EquipmentSlot.Legs, tier: 1, tag: "кольчужная", def: 4 },
+  "minecraft:chainmail_boots": { slot: EquipmentSlot.Feet, tier: 1, tag: "кольчужная", def: 1 },
+
+  "minecraft:golden_helmet": { slot: EquipmentSlot.Head, tier: 2, tag: "золотая", def: 2 },
+  "minecraft:golden_chestplate": { slot: EquipmentSlot.Chest, tier: 2, tag: "золотая", def: 5 },
+  "minecraft:golden_leggings": { slot: EquipmentSlot.Legs, tier: 2, tag: "золотая", def: 3 },
+  "minecraft:golden_boots": { slot: EquipmentSlot.Feet, tier: 2, tag: "золотая", def: 1 },
+
+  "minecraft:iron_helmet": { slot: EquipmentSlot.Head, tier: 2, tag: "железная", def: 2 },
+  "minecraft:iron_chestplate": { slot: EquipmentSlot.Chest, tier: 2, tag: "железная", def: 6 },
+  "minecraft:iron_leggings": { slot: EquipmentSlot.Legs, tier: 2, tag: "железная", def: 5 },
+  "minecraft:iron_boots": { slot: EquipmentSlot.Feet, tier: 2, tag: "железная", def: 2 },
+
+  "minecraft:diamond_helmet": { slot: EquipmentSlot.Head, tier: 3, tag: "алмазная", def: 3 },
+  "minecraft:diamond_chestplate": { slot: EquipmentSlot.Chest, tier: 3, tag: "алмазная", def: 8 },
+  "minecraft:diamond_leggings": { slot: EquipmentSlot.Legs, tier: 3, tag: "алмазная", def: 6 },
+  "minecraft:diamond_boots": { slot: EquipmentSlot.Feet, tier: 3, tag: "алмазная", def: 3 },
+
+  "minecraft:netherite_helmet": { slot: EquipmentSlot.Head, tier: 4, tag: "незеритовая", def: 3 },
+  "minecraft:netherite_chestplate": { slot: EquipmentSlot.Chest, tier: 4, tag: "незеритовая", def: 8 },
+  "minecraft:netherite_leggings": { slot: EquipmentSlot.Legs, tier: 4, tag: "незеритовая", def: 6 },
+  "minecraft:netherite_boots": { slot: EquipmentSlot.Feet, tier: 4, tag: "незеритовая", def: 3 }
+};
+
+export const FOOD_VALUES = {
+  "minecraft:cooked_beef": 4.0,
+  "minecraft:cooked_porkchop": 4.0,
+  "minecraft:cooked_mutton": 3.0,
+  "minecraft:cooked_chicken": 3.0,
+  "minecraft:cooked_salmon": 3.0,
+  "minecraft:cooked_cod": 2.5,
+  "minecraft:cooked_rabbit": 2.5,
+  "minecraft:baked_potato": 2.5,
+  "minecraft:bread": 2.5,
+  "minecraft:golden_carrot": 3.5,
+  "minecraft:golden_apple": 3.0,
+  "minecraft:enchanted_golden_apple": 4.0,
+  "minecraft:apple": 2.0,
+  "minecraft:carrot": 1.5,
+  "minecraft:sweet_berries": 1.0,
+  "minecraft:glow_berries": 1.0,
+  "minecraft:melon_slice": 1.0,
+  "minecraft:beef": 1.5,
+  "minecraft:porkchop": 1.5,
+  "minecraft:mutton": 1.2,
+  "minecraft:chicken": 1.2,
+  "minecraft:rabbit": 1.5,
+  "minecraft:cod": 1.2,
+  "minecraft:salmon": 1.2,
+  "minecraft:pumpkin_pie": 4.0,
+  "minecraft:cookie": 1.0
+};
+
+export const ORE_ITEMS = new Set([
+  "minecraft:coal",
+  "minecraft:raw_iron",
+  "minecraft:raw_copper",
+  "minecraft:raw_gold",
+  "minecraft:iron_ingot",
+  "minecraft:gold_ingot",
+  "minecraft:copper_ingot",
+  "minecraft:diamond",
+  "minecraft:emerald",
+  "minecraft:lapis_lazuli",
+  "minecraft:redstone",
+  "minecraft:quartz",
+  "minecraft:amethyst_shard",
+  "minecraft:ancient_debris"
+]);
+
+export const BUILDING_BLOCKS = new Set([
+  "minecraft:cobblestone",
+  "minecraft:cobbled_deepslate",
+  "minecraft:dirt",
+  "minecraft:stone",
+  "minecraft:oak_planks",
+  "minecraft:spruce_planks",
+  "minecraft:birch_planks",
+  "minecraft:sandstone",
+  "minecraft:netherrack"
+]);
+
+export const LOG_ITEMS = new Set([
+  "minecraft:oak_log",
+  "minecraft:spruce_log",
+  "minecraft:birch_log",
+  "minecraft:jungle_log",
+  "minecraft:acacia_log",
+  "minecraft:dark_oak_log",
+  "minecraft:mangrove_log",
+  "minecraft:cherry_log",
+  "minecraft:pale_oak_log"
+]);
+
+export function formatItemName(typeId) {
+  if (!typeId) return "None";
+  return typeId
+    .replace(/^minecraft:/, "")
+    .replace(/^borya:/, "")
+    .split("_")
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+/**
+ * Checks whether Borya can accept and use the given item according to his unlocked skills.
+ * Returns { allowed, category, reasonKey, tag, langKey }
+ */
+export function evaluateItemPermission(state, typeId) {
+  if (!typeId) return { allowed: false, category: "unknown" };
+
+  if (typeId === BOOK_ITEM_ID) {
+    return { allowed: false, category: "book", reasonKey: "book_keep" };
+  }
+
+  if (SWORD_TIERS[typeId]) {
+    const info = SWORD_TIERS[typeId];
+    const limit = getSwordTierLimit(state);
+    if (!state.borya.fightUnlocked || limit < info.tier) {
+      return {
+        allowed: false,
+        category: "sword",
+        reasonKey: "fight_gear_too_good",
+        tag: info.tag,
+        langKey: "mcfriend.gear.no_sword"
+      };
+    }
+    return { allowed: true, category: "sword", slot: EquipmentSlot.Mainhand };
+  }
+
+  if (PICKAXE_TIERS[typeId]) {
+    const info = PICKAXE_TIERS[typeId];
+    const limit = getPickaxeTierLimit(state);
+    if (!state.borya.mineUnlocked) {
+      return {
+        allowed: false,
+        category: "pickaxe",
+        reasonKey: "mine_pickaxe_ask",
+        vars: { pickaxe: info.name },
+        langKey: "mcfriend.gear.no_pickaxe_branch"
+      };
+    }
+    if (limit < info.tier) {
+      return {
+        allowed: false,
+        category: "pickaxe",
+        reasonKey: "gift_pickaxe_too_good",
+        vars: { pickaxe: info.name },
+        langKey: limit === 0 ? "mcfriend.gear.no_pickaxe_learn" : "mcfriend.gear.no_pickaxe"
+      };
+    }
+    return { allowed: true, category: "pickaxe", slot: EquipmentSlot.Mainhand };
+  }
+
+  if (AXE_TIERS[typeId]) {
+    const tier = AXE_TIERS[typeId];
+    if (getToolTierLimit(state) < tier) {
+      return {
+        allowed: false,
+        category: "axe",
+        reasonKey: "gift_axe_too_good",
+        langKey: "mcfriend.gear.no_axe"
+      };
+    }
+    return { allowed: true, category: "axe", slot: EquipmentSlot.Mainhand };
+  }
+
+  if (SHOVEL_TIERS[typeId]) {
+    const tier = SHOVEL_TIERS[typeId];
+    if (getToolTierLimit(state) < tier) {
+      return {
+        allowed: false,
+        category: "shovel",
+        reasonKey: "gift_shovel_too_good",
+        langKey: "mcfriend.gear.no_shovel"
+      };
+    }
+    return { allowed: true, category: "shovel", slot: EquipmentSlot.Mainhand };
+  }
+
+  if (HOE_TIERS[typeId]) {
+    const tier = HOE_TIERS[typeId];
+    if (getToolTierLimit(state) < tier) {
+      return {
+        allowed: false,

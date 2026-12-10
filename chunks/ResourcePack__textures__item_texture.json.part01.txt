@@ -1,0 +1,10 @@
+# ResourcePack/textures/item_texture.json lines 1-9
+{
+  "resource_pack_name": "BoryaEN",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "borya_companion_book": {
+      "textures": "textures/items/companion_book"
+    }
+  }
+}

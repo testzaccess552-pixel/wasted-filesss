@@ -1,0 +1,112 @@
+# ResourcePack/animation_controllers/borya.animation_controllers.json lines 1-111
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.borya.general": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "animations": [],
+          "transitions": [
+            { "sleeping": "query.is_sleeping || query.variant == 2 || query.variant == 3" },
+            { "sitting": "query.variant == 1" },
+            { "breaking": "query.property('borya:action') == 1" },
+            { "placing": "query.property('borya:action') == 2" },
+            { "using": "query.property('borya:action') == 3" },
+            { "expression_blink": "query.property('borya:expression') == 1.0" },
+            { "expression_happy": "query.property('borya:expression') == 2.0" },
+            { "expression_angry": "query.property('borya:expression') == 3.0" },
+            { "expression_sleepy": "query.property('borya:expression') == 4.0" },
+            { "expression_curious": "query.property('borya:expression') == 5.0" }
+          ]
+        },
+        "breaking": {
+          "animations": [
+            "look_at_target",
+            "break"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:action') != 1" }
+          ]
+        },
+        "placing": {
+          "animations": [
+            "look_at_target",
+            "place"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:action') != 2" }
+          ]
+        },
+        "using": {
+          "animations": [
+            "look_at_target",
+            "use"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:action') != 3" }
+          ]
+        },
+        "sitting": {
+          "animations": [
+            "look_at_target",
+            "sit"
+          ],
+          "transitions": [
+            { "sleeping": "query.is_sleeping || query.variant == 2 || query.variant == 3" },
+            { "default": "query.variant != 1" }
+          ]
+        },
+        "sleeping": {
+          "animations": [
+            "sleep"
+          ],
+          "transitions": [
+            { "sitting": "!query.is_sleeping && query.variant == 1" },
+            { "default": "!query.is_sleeping && query.variant != 2 && query.variant != 3 && query.variant != 1" }
+          ]
+        },
+        "expression_blink": {
+          "animations": [
+            "expression_blink"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:expression') != 1.0" }
+          ]
+        },
+        "expression_happy": {
+          "animations": [
+            "expression_happy"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:expression') != 2.0" }
+          ]
+        },
+        "expression_angry": {
+          "animations": [
+            "expression_angry"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:expression') != 3.0" }
+          ]
+        },
+        "expression_sleepy": {
+          "animations": [
+            "expression_sleepy"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:expression') != 4.0" }
+          ]
+        },
+        "expression_curious": {
+          "animations": [
+            "expression_curious"
+          ],
+          "transitions": [
+            { "default": "query.property('borya:expression') != 5.0" }
+          ]
+        }
+      }
+    }
+  }
+}

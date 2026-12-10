@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/gear.js lines 251-500
+        category: "hoe",
+        reasonKey: "gift_hoe_too_good",
+        langKey: "mcfriend.gear.no_hoe"
+      };
+    }
+    return { allowed: true, category: "hoe", slot: EquipmentSlot.Mainhand };
+  }
+
+  if (ARMOR_ITEMS[typeId]) {
+    const info = ARMOR_ITEMS[typeId];
+    const limit = getArmorTierLimit(state);
+    if (!state.borya.fightUnlocked || limit < info.tier) {
+      return {
+        allowed: false,
+        category: "armor",
+        reasonKey: "fight_gear_too_good",
+        tag: info.tag,
+        langKey: "mcfriend.gear.no_armor"
+      };
+    }
+    return { allowed: true, category: "armor", slot: info.slot };
+  }
+
+  if (typeId === "minecraft:bow") {
+    if (!state.borya.fightUnlocked || !hasFightSkill(state, "bow")) {
+      return {
+        allowed: false,
+        category: "bow",
+        reasonKey: "fight_gear_too_good",
+        tag: "лук",
+        langKey: "mcfriend.gear.no_bow"
+      };
+    }
+    return { allowed: true, category: "bow", slot: EquipmentSlot.Mainhand };
+  }
+
+  if (typeId === "minecraft:shield") {
+    if (!state.borya.fightUnlocked || !hasFightSkill(state, "shield")) {
+      return {
+        allowed: false,
+        category: "shield",
+        reasonKey: "fight_gear_too_good",
+        tag: "щит",
+        langKey: "mcfriend.gear.no_shield"
+      };
+    }
+    return { allowed: true, category: "shield", slot: EquipmentSlot.Offhand };
+  }
+
+  if (FOOD_VALUES[typeId]) return { allowed: true, category: "food" };
+  if (ORE_ITEMS.has(typeId)) return { allowed: true, category: "ore" };
+  if (LOG_ITEMS.has(typeId) || BUILDING_BLOCKS.has(typeId) || typeId === "minecraft:arrow" || typeId === "minecraft:torch" || typeId === "minecraft:coal" || typeId === "minecraft:stick") {
+    return { allowed: true, category: "supply" };
+  }
+
+  // General gifts/valuables (accept if useful, otherwise still allow stowing in bag)
+  return { allowed: true, category: "gift" };
+}
+
+export function getBoryaContainer(borya) {
+  try {
+    const inv = borya?.getComponent(EntityComponentTypes.Inventory);
+    return inv?.container || null;
+  } catch {
+    return null;
+  }
+}
+
+export function syncEquipmentVisual(borya, state) {
+  if (!borya || !borya.isValid) return;
+  const equip = (() => {
+    try { return borya.getComponent(EntityComponentTypes.Equippable); } catch { return null; }
+  })();
+
+  const slotMap = [
+    ["mainhand", EquipmentSlot.Mainhand, "slot.weapon.mainhand"],
+    ["offhand", EquipmentSlot.Offhand, "slot.weapon.offhand"],
+    ["head", EquipmentSlot.Head, "slot.armor.head"],
+    ["chest", EquipmentSlot.Chest, "slot.armor.chest"],
+    ["legs", EquipmentSlot.Legs, "slot.armor.legs"],
+    ["feet", EquipmentSlot.Feet, "slot.armor.feet"]
+  ];
+
+  for (const [key, eqSlot, cmdSlot] of slotMap) {
+    const itemId = state.gear[key];
+    let equipped = false;
+    if (equip) {
+      try {
+        equipped = equip.setEquipment(eqSlot, itemId ? new ItemStack(itemId, 1) : undefined);
+      } catch {
+        equipped = false;
+      }
+    }
+    if (!equipped) {
+      try {
+        if (itemId) borya.runCommand(`replaceitem entity @s ${cmdSlot} 0 ${itemId} 1`);
+        else borya.runCommand(`replaceitem entity @s ${cmdSlot} 0 air 0`);
+      } catch {}
+    }
+  }
+
+  // Client-side holding pose (the right arm holds the item forward).
+  try {
+    borya.setProperty("borya:holding", Boolean(state.gear.mainhand));
+  } catch {}
+}
+
+export function countItemInBag(borya, predicate) {
+  const container = getBoryaContainer(borya);
+  if (!container) return 0;
+  let total = 0;
+  for (let i = 0; i < container.size; i++) {
+    const item = container.getItem(i);
+    if (item && predicate(item)) total += item.amount;
+  }
+  return total;
+}
+
+export function refreshBagSummary(borya, state) {
+  const container = getBoryaContainer(borya);
+  if (!container) return;
+  let oreCount = 0;
+  let blockCount = 0;
+  for (let i = 0; i < container.size; i++) {
+    const item = container.getItem(i);
+    if (!item) continue;
+    if (ORE_ITEMS.has(item.typeId)) oreCount += item.amount;
+    if (BUILDING_BLOCKS.has(item.typeId)) blockCount += item.amount;
+  }
+  state.oreBagCount = oreCount;
+  state.blocksCount = blockCount;
+}
+
+export function addItemToBorya(borya, state, itemStack) {
+  const perm = evaluateItemPermission(state, itemStack.typeId);
+  if (!perm.allowed) return { accepted: false, perm };
+
+  // Auto-equip if better armor/weapon/shield/bow
+  const slotKeyMap = {
+    [EquipmentSlot.Mainhand]: "mainhand",
+    [EquipmentSlot.Offhand]: "offhand",
+    [EquipmentSlot.Head]: "head",
+    [EquipmentSlot.Chest]: "chest",
+    [EquipmentSlot.Legs]: "legs",
+    [EquipmentSlot.Feet]: "feet"
+  };
+
+  if (perm.slot && slotKeyMap[perm.slot]) {
+    const key = slotKeyMap[perm.slot];
+    const currentId = state.gear[key];
+    const getTier = (id) => {
+      if (!id) return 0;
+      if (SWORD_TIERS[id]) return SWORD_TIERS[id].tier;
+      if (PICKAXE_TIERS[id]) return PICKAXE_TIERS[id].tier;
+      if (AXE_TIERS[id]) return AXE_TIERS[id];
+      if (ARMOR_ITEMS[id]) return ARMOR_ITEMS[id].tier;
+      return 1;
+    };
+    const shouldSwap = !currentId || getTier(itemStack.typeId) > getTier(currentId);
+    if (shouldSwap) {
+      if (currentId) {
+        const container = getBoryaContainer(borya);
+        if (container) container.addItem(new ItemStack(currentId, 1));
+      }
+      state.gear[key] = itemStack.typeId;
+      syncEquipmentVisual(borya, state);
+      refreshBagSummary(borya, state);
+      saveState();
+      return { accepted: true, equipped: true, perm };
+    }
+  }
+
+  const container = getBoryaContainer(borya);
+  if (container) {
+    const leftover = container.addItem(itemStack.clone());
+    refreshBagSummary(borya, state);
+    saveState();
+    if (!leftover) return { accepted: true, equipped: false, perm };
+    return { accepted: false, bagFull: true, perm };
+  }
+  return { accepted: false, bagFull: true, perm };
+}
+
+export function getBoryaArmorDefense(state) {
+  let def = 0;
+  for (const key of ["head", "chest", "legs", "feet"]) {
+    const id = state.gear[key];
+    if (id && ARMOR_ITEMS[id]) def += ARMOR_ITEMS[id].def;
+  }
+  return def;
+}
+
+export function getBoryaAttackBonus(state) {
+  const main = state.gear.mainhand;
+  if (main && SWORD_TIERS[main]) return SWORD_TIERS[main].damage;
+  if (main && AXE_TIERS[main]) return 2 + AXE_TIERS[main];
+  if (main && PICKAXE_TIERS[main]) return 1 + PICKAXE_TIERS[main].tier;
+  return 2; // bare paws
+}
+
+export function getNeededItemsSummary(borya, state) {
+  const needs = [];
+  const foodCount = countItemInBag(borya, it => Boolean(FOOD_VALUES[it.typeId]));
+  if (foodCount === 0 && state.meters.hunger < 7) needs.push("Food");
+  if (state.borya.fightUnlocked) {
+    if (!state.gear.mainhand && getSwordTierLimit(state) > 0) needs.push("Sword");
+    if (!state.gear.chest && getArmorTierLimit(state) > 0) needs.push("Armor");
+    if (hasFightSkill(state, "shield") && !state.gear.offhand) needs.push("Shield");
+  }
+  if (state.borya.mineUnlocked && getPickaxeTierLimit(state) > 0) {
+    const hasPick = PICKAXE_TIERS[state.gear.mainhand] || countItemInBag(borya, it => Boolean(PICKAXE_TIERS[it.typeId])) > 0;
+    if (!hasPick) needs.push("Pickaxe");
+  }
+  if (!state.bedPos) needs.push("Assigned Bed");
+  return needs;
+}
+
+const PLANKS_BY_LOG = {
+  "minecraft:oak_log": "minecraft:oak_planks",
+  "minecraft:spruce_log": "minecraft:spruce_planks",
+  "minecraft:birch_log": "minecraft:birch_planks",
+  "minecraft:jungle_log": "minecraft:jungle_planks",
+  "minecraft:acacia_log": "minecraft:acacia_planks",
+  "minecraft:dark_oak_log": "minecraft:dark_oak_planks",
+  "minecraft:mangrove_log": "minecraft:mangrove_planks",
+  "minecraft:cherry_log": "minecraft:cherry_planks",
+  "minecraft:pale_oak_log": "minecraft:pale_oak_planks"
+};
+
+function firstBagItem(container, predicate) {
+  if (!container) return null;
+  for (let i = 0; i < container.size; i++) {
+    const it = container.getItem(i);
+    if (it && predicate(it)) return it;
+  }
+  return null;
+}
+
+export function takeBagMatching(container, predicate, needed) {
+  if (!container) return false;
+  let remaining = needed;
+  for (let i = 0; i < container.size && remaining > 0; i++) {
+    const it = container.getItem(i);
+    if (!it || !predicate(it)) continue;
+    const take = Math.min(it.amount, remaining);
+    if (it.amount <= take) container.setItem(i, undefined);
+    else {
+      it.amount -= take;
+      container.setItem(i, it);
+    }

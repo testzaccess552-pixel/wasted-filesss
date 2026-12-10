@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 2001-2250
+    return;
+  }
+
+  finishOrder(borya, state, "idle");
+}
+
+function stepActiveOrder(borya, state, tick) {
+  const order = state.activeOrder;
+  if (!order) return;
+
+  if (state.fainted || state.sleeping || isAngry(state, tick)) {
+    if (order.type === "craft_item") cancelCraftingOrder(borya, state, order);
+    finishOrder(borya, state, state.fainted ? "faint" : state.sleeping ? "sleep" : "angry");
+    return;
+  }
+
+  syncBoryaBehavior(borya, state);
+
+  const dim = borya.dimension;
+  const loc = borya.location;
+
+  if (order.type === "craft_item") {
+    stepCraftingOrder(borya, state, order, tick);
+    return;
+  }
+
+  if (order.type === "deliver_loot") {
+    state.task = "deliver_loot";
+    const owner = getOwnerPlayer(state);
+    if (!owner || !owner.isValid || owner.dimension.id !== dim.id) {
+      dropLoot(borya, state, order.loot);
+      finishOrder(borya, state, "idle");
+      say(borya, "loot_dropped", { cooldownTicks: 80 });
+      return;
+    }
+    if (dist(loc, owner.location) > 2.6) {
+      if (tick - order.startedTick > 1600) {
+        dropLoot(borya, state, order.loot);
+        finishOrder(borya, state, "idle");
+        say(borya, "loot_dropped", { cooldownTicks: 80 });
+        return;
+      }
+      trackStuck(borya, state, tick, owner.location);
+      steerToward(borya, owner.location, SCRIPT_COMMAND_SPEED);
+      return;
+    }
+    const moved = handLootToPlayer(borya, state, owner, order.loot);
+    const summary = Object.keys(order.loot || {}).map(formatItemName).slice(0, 3).join(", ") || "supplies";
+    state.mode = "follow";
+    finishOrder(borya, state, "idle");
+    say(borya, "loot_handoff", { vars: { item: summary }, cooldownTicks: 80 });
+    if (moved > 0) {
+      try { owner.sendMessage(`\u00A7aBorya handed you ${moved} item${moved === 1 ? "" : "s"}!`); } catch {}
+    }
+    return;
+  }
+
+  if (order.type === "recall") {
+    const owner = getOwnerPlayer(state);
+    if (!owner || !owner.isValid || owner.dimension.id !== dim.id) {
+      finishOrder(borya, state, "idle");
+      say(borya, "mcfriend.recall.failed", { cooldownTicks: 300 });
+      return;
+    }
+    state.task = "recall";
+    const dOwner = dist(loc, owner.location);
+    if (dOwner <= 2.4) {
+      state.mode = "follow";
+      finishOrder(borya, state, "idle");
+      say(borya, "mcfriend.recall.done", { cooldownTicks: 200 });
+      return;
+    }
+    if (tick - order.startedTick > 1600) {
+      finishOrder(borya, state, "idle");
+      say(borya, "mcfriend.recall.failed", { cooldownTicks: 300 });
+      return;
+    }
+    // Walk back with the A* service so he does not get stuck on the way.
+    const waypoint = pathStepToward(borya, state, owner.location, tick, SCRIPT_COMMAND_SPEED);
+    if (!waypoint) {
+      trackStuck(borya, state, tick, owner.location);
+      steerToward(borya, owner.location, SCRIPT_COMMAND_SPEED);
+    }
+    return;
+  }
+
+  if (order.type === "go_home") {
+    const target = state.bedPos || state.homePos;
+    if (!target || dim.id !== (state.bedPos ? state.bedDim : state.homeDim)) {
+      finishOrder(borya, state, "idle");
+      say(borya, "no_home");
+      return;
+    }
+    state.task = "go_home";
+    const d = dist(loc, target);
+    if (d <= 2.4) {
+      state.mode = "free";
+      finishOrder(borya, state, "at_home");
+      say(borya, "home_done");
+      return;
+    }
+    if (d > 48 && tick - order.startedTick > 80) {
+      const safe = findSafeSpotNear(dim, target);
+      try { borya.teleport(safe); } catch {}
+      state.mode = "free";
+      finishOrder(borya, state, "at_home");
+      say(borya, "home_done");
+      return;
+    }
+    trackStuck(borya, state, tick, target);
+    steerToward(borya, target, SCRIPT_COMMAND_SPEED);
+    return;
+  }
+
+  if (order.type === "chop_wood") {
+    if (isRaining(dim)) {
+      if (order.progress > 0) { beginDelivery(borya, state, order, tick, "chop_wood"); return; }
+      say(borya, "wood_rain_stop");
+      finishOrder(borya, state, "hiding_rain");
+      return;
+    }
+    if (state.tired) {
+      if (order.progress > 0) { beginDelivery(borya, state, order, tick, "chop_wood"); return; }
+      say(borya, "wood_tired_stop");
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    state.task = "chop_wood";
+    const chopDeadline = order.durationTicks || 2400;
+    if (tick - order.startedTick >= chopDeadline) {
+      beginDelivery(borya, state, order, tick, "chop_wood");
+      return;
+    }
+
+    // Re-use cached targetPos unless null/stale or broken
+    let targetPos = order.targetPos;
+    if (targetPos) {
+      try {
+        const cur = dim.getBlock(targetPos);
+        if (!cur || !LOG_BLOCKS.has(cur.typeId)) targetPos = null;
+      } catch {
+        targetPos = null;
+      }
+    }
+    if (!targetPos) {
+      if (order.lastScanTick && tick - order.lastScanTick < 10) return;
+      order.lastScanTick = tick;
+      const found = findNearestBlock(dim, loc, 4, 9, b => LOG_BLOCKS.has(b.typeId));
+      if (!found) {
+        if (order.progress > 0) { beginDelivery(borya, state, order, tick, "chop_wood"); return; }
+        say(borya, "wood_none", { cooldownTicks: 60 });
+        finishOrder(borya, state, "idle");
+        return;
+      }
+      targetPos = found.pos;
+      order.targetPos = targetPos;
+    }
+
+    const centerTarget = { x: targetPos.x + 0.5, y: targetPos.y, z: targetPos.z + 0.5 };
+    if (!approachTarget(borya, state, targetPos, tick)) {
+      say(borya, "out_of_reach", { cooldownTicks: 600 });
+      if (tryBuildReachStep(borya, state, centerTarget, tick)) return;
+      return;
+    }
+
+    const broke = runBreakCycle(borya, state, order, targetPos, tick, {
+      holdItem: state.gear.mainhand,
+      toolKind: "axe",
+      expectType: "log",
+      sound: "dig.wood",
+      hardness: getMiningHardness(getBlockSafe(dim, targetPos)?.typeId),
+      onBreak: () => {
+        try {
+          const blk = dim.getBlock(targetPos);
+          if (blk && LOG_BLOCKS.has(blk.typeId)) {
+            const logId = blk.typeId;
+            blk.setType("minecraft:air");
+            deductToolDurability(borya, state);
+            const container = getBoryaContainer(borya);
+            if (container) container.addItem(new ItemStack(logId, 1));
+            else dim.spawnItem(new ItemStack(logId, 1), targetPos);
+            addLoot(order, logId, 1);
+            state.meters.energy = clampMeter(state.meters.energy - 0.12);
+            state.borya.playTicks += 40;
+            order.progress += 1;
+          }
+        } catch {}
+      }
+    });
+    if (!broke) return;
+    order.targetPos = null;
+
+    if (order.progress >= order.targetCount || tick - order.startedTick >= chopDeadline) {
+      beginDelivery(borya, state, order, tick, "chop_wood");
+    }
+    return;
+  }
+
+  if (order.type === "go_mining") {
+    if (state.tired) {
+      if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
+      say(borya, "mine_tired_stop");
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    state.task = "go_mining";
+    const mineDeadline = order.durationTicks || 2400;
+    if (tick - order.startedTick >= mineDeadline) {
+      beginDelivery(borya, state, order, tick, "go_mining");
+      return;
+    }
+    const pickTier = getPickaxeTierLimit(state);
+
+    let targetPos = order.targetPos;
+    if (targetPos) {
+      try {
+        const cur = dim.getBlock(targetPos);
+        const ore = cur ? ORE_BLOCKS[cur.typeId] : null;
+        if (!ore || ore.tier > pickTier) targetPos = null;
+      } catch {
+        targetPos = null;
+      }
+    }
+    if (!targetPos) {
+      if (order.lastScanTick && tick - order.lastScanTick < 10) return;
+      order.lastScanTick = tick;
+      const found = findNearestBlock(dim, loc, 4, 8, b => {
+        const ore = ORE_BLOCKS[b.typeId];
+        return ore && ore.tier <= pickTier;
+      });
+      if (!found) {
+        if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
+        sayText(borya, "I don't see any ores I can mine right here â€” lead me closer to a vein!", {
+          cooldownKey: "mine_no_vein"
+        });
+        finishOrder(borya, state, "idle");
+        return;
+      }
+      // Lava safety check around ore
+      const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+      for (const [dx, dy, dz] of dirs) {
+        try {
+          const adj = dim.getBlock({ x: found.pos.x + dx, y: found.pos.y + dy, z: found.pos.z + dz });
+          if (adj && adj.typeId.includes("lava")) {
+            say(borya, "mine_ore_lava_near", { vars: { ore: ORE_BLOCKS[found.block.typeId].name, where: "right beside it" } });
+            finishOrder(borya, state, "idle");
+            return;
+          }
+        } catch {}
+      }

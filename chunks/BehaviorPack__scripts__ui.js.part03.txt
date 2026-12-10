@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ui.js lines 501-750
+  const form = new ActionFormData()
+    .title("Ask Borya...")
+    .body("Choose a task for Borya:")
+    .button("Chop some wood\n(Gathers nearby logs)", "textures/items/iron_axe")
+    .button("Go mining\n(Mines exposed nearby ores)", "textures/items/iron_pickaxe")
+    .button("Find some food\n(Hunts nearby livestock)", "textures/items/beef_cooked")
+    .button("Back");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled || res.selection === 3) return openActionWheel(player);
+
+  if (isAngry(state, tick)) {
+    say(borya, "angry_refuse", { mad: true });
+    return;
+  }
+  if (state.tired) {
+    say(borya, "tired");
+    player.sendMessage("\u00A7eBorya is tired and needs rest first.");
+    return;
+  }
+
+  if (res.selection === 0) {
+    if (isRaining(borya.dimension)) {
+      say(borya, "wood_rain_refuse");
+      player.sendMessage("\u00A7eIt's raining! Borya will wait until the rain stops.");
+      return;
+    }
+    state.mode = "free";
+    state.activeOrder = { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} };
+    state.task = "chop_wood";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "wood_start");
+    return;
+  }
+
+  if (res.selection === 1) {
+    if (!state.borya.mineUnlocked) {
+      player.sendMessage("\u00A7eBorya hasn't learned the Mine branch yet! Take him underground and mine ore near him.");
+      return;
+    }
+    const pickCount = countItemInBag(borya, it => Boolean(PICKAXE_TIERS[it.typeId])) + (PICKAXE_TIERS[state.gear.mainhand] ? 1 : 0);
+    if (pickCount === 0 && getPickaxeTierLimit(state) === 0) {
+      player.sendMessage("\u00A7eBorya has no pickaxe skill yet.");
+      return;
+    }
+    if (pickCount === 0) {
+      player.sendMessage("\u00A7eBorya has no pickaxe! Give him a pickaxe first.");
+      return;
+    }
+    state.mode = "free";
+    state.activeOrder = { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} };
+    state.task = "go_mining";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "mine_solo_go");
+    return;
+  }
+
+  if (res.selection === 2) {
+    if (isRaining(borya.dimension)) {
+      say(borya, "hunger_fetch_rain");
+      return;
+    }
+    state.mode = "free";
+    state.activeOrder = { type: "find_food", targetCount: 1, progress: 0, startedTick: tick };
+    state.task = "find_food";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "hunger_go");
+  }
+}
+
+export async function openBoryaWindow(player) {
+  const state = getState();
+  const borya = findBoryaEntity(state);
+  const pos = borya ? borya.location : state.lastKnownPos;
+  const dim = borya ? borya.dimension.id : state.lastKnownDim;
+
+  let locLine = "Unknown";
+  if (pos) {
+    const dimName = dim.replace("minecraft:", "");
+    const dStr = borya && borya.dimension.id === player.dimension.id
+      ? (dist(borya.location, player.location) < 3 ? "Right next to you" : `${Math.round(dist(borya.location, player.location))} blocks away`)
+      : `In ${dimName}`;
+    const caveTag = borya && isUnderground(borya) ? " [Underground]" : "";
+    locLine = `${dStr}${caveTag} (X:${Math.floor(pos.x)} Y:${Math.floor(pos.y)} Z:${Math.floor(pos.z)})`;
+  }
+
+  let hpVal = 20;
+  let hpMax = 20;
+  if (borya) {
+    try {
+      const hp = borya.getComponent(EntityComponentTypes.Health);
+      if (hp) {
+        hpVal = Math.round(hp.currentValue);
+        hpMax = Math.round(hp.effectiveMax);
+      }
+      refreshBagSummary(borya, state);
+    } catch {}
+  }
+
+  const needs = borya ? getNeededItemsSummary(borya, state) : [];
+  const bedInfo = state.bedPos
+    ? `X:${state.bedPos.x} Y:${state.bedPos.y} Z:${state.bedPos.z}`
+    : "Not assigned";
+
+  const body =
+    `\u00A7lLocation:\u00A7r ${locLine}\n` +
+    `\u00A7lDoing:\u00A7r ${TASK_LABELS[state.task] || state.task}\n` +
+    `\u00A7lHealth:\u00A7r ${formatBar(hpVal / 2, 10)} (${hpVal}/${hpMax})\n` +
+    `\u00A7lHunger:\u00A7r ${formatBar(state.meters.hunger)} (${state.meters.hunger.toFixed(1)}/10)\n` +
+    `\u00A7lEnergy:\u00A7r ${formatBar(state.meters.energy)} (${state.meters.energy.toFixed(1)}/10)\n` +
+    `\u00A7lTrust/Bond:\u00A7r ${formatBar(state.meters.relationship)} (${state.meters.relationship.toFixed(1)}/10)\n\n` +
+    `\u00A7lEquipped Gear:\u00A7r\n` +
+    `  Main: ${formatItemName(state.gear.mainhand)} | Off: ${formatItemName(state.gear.offhand)}\n` +
+    `  Armor: ${formatItemName(state.gear.head)}, ${formatItemName(state.gear.chest)}, ${formatItemName(state.gear.legs)}, ${formatItemName(state.gear.feet)}\n\n` +
+    `\u00A7lBlocks:\u00A7r ${state.blocksCount}  |  \u00A7lOres:\u00A7r ${state.oreBagCount}  |  \u00A7lBed:\u00A7r ${bedInfo}\n` +
+    `\u00A7lHe needs:\u00A7r ${needs.length ? needs.join(", ") : "Nothing right now!"}`;
+
+  const form = new ActionFormData()
+    .title("[H] Borya's Window")
+    .body(body)
+    .button("Manage Inventory / Transfer Items", "textures/items/minecart_chest")
+    .button("Feed Borya from His Bag", "textures/items/beef_cooked")
+    .button("Open [R] Action Wheel")
+    .button("Open [K] Skills");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;
+  if (res.selection === 0) return openInventoryTransfer(player);
+  if (res.selection === 1) {
+    if (borya && feedBoryaFromBag(borya, state)) {
+      player.sendMessage("\u00A7aBorya ate from his bag!");
+    } else {
+      player.sendMessage("\u00A7eBorya doesn't have any food in his bag.");
+    }
+    return openBoryaWindow(player);
+  }
+  if (res.selection === 2) return openActionWheel(player);
+  if (res.selection === 3) return openSkillsMenu(player);
+}
+
+async function openInventoryTransfer(player) {
+  const state = getState();
+  const borya = findBoryaEntity(state);
+  if (!borya) {
+    player.sendMessage("\u00A7eBorya must be loaded nearby to access his backpack.");
+    return;
+  }
+  const container = getBoryaContainer(borya);
+  if (!container) return;
+
+  const form = new ActionFormData()
+    .title("Borya's Backpack")
+    .body("Tap an action or item below to transfer:")
+    .button("\u00A7a+ Give Item from Your Inventory\u00A7r", "textures/items/emerald");
+
+  const bagEntries = [];
+  for (let i = 0; i < container.size; i++) {
+    const it = container.getItem(i);
+    if (it) bagEntries.push({ slot: i, item: it });
+  }
+  for (const entry of bagEntries) {
+    form.button(`Take: ${formatItemName(entry.item.typeId)} x${entry.item.amount}`);
+  }
+  form.button("Back to Borya's Window");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;
+  if (res.selection === 0) return openGiveFromInventory(player, borya, state);
+  if (res.selection === bagEntries.length + 1) return openBoryaWindow(player);
+
+  const picked = bagEntries[res.selection - 1];
+  if (picked) {
+    const pInv = player.getComponent(EntityComponentTypes.Inventory)?.container;
+    if (pInv) {
+      const leftover = pInv.addItem(picked.item.clone());
+      if (leftover) container.setItem(picked.slot, leftover);
+      else container.setItem(picked.slot, undefined);
+      refreshBagSummary(borya, state);
+      saveState();
+      player.sendMessage(`\u00A7aTook ${formatItemName(picked.item.typeId)} from Borya.`);
+    }
+  }
+  return openInventoryTransfer(player);
+}
+
+async function openGiveFromInventory(player, borya, state) {
+  const pInv = player.getComponent(EntityComponentTypes.Inventory)?.container;
+  if (!pInv) return;
+
+  const entries = [];
+  for (let i = 0; i < pInv.size; i++) {
+    const it = pInv.getItem(i);
+    if (it && it.typeId !== "borya:companion_book") {
+      entries.push({ slot: i, item: it });
+    }
+  }
+
+  const form = new ActionFormData()
+    .title("Give Item to Borya")
+    .body(entries.length ? "Tap an item from your inventory to give to Borya:" : "Your inventory has no transferable items.");
+
+  for (const e of entries) {
+    form.button(`${formatItemName(e.item.typeId)} x${e.item.amount}`);
+  }
+  form.button("Back");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled || res.selection === entries.length) return openInventoryTransfer(player);
+
+  const chosen = entries[res.selection];
+  if (chosen) {
+    const resAdd = addItemToBorya(borya, state, chosen.item);
+    if (!resAdd.accepted) {
+      if (resAdd.bagFull) {
+        say(borya, "gift_full");
+      } else if (resAdd.perm?.reasonKey) {
+        say(borya, resAdd.perm.reasonKey, { tag: resAdd.perm.tag, vars: resAdd.perm.vars, cooldownTicks: 10 });
+        if (resAdd.perm.langKey && LANG[resAdd.perm.langKey]) {
+          player.sendMessage("\u00A7e" + LANG[resAdd.perm.langKey]);
+        }
+      }
+    } else {
+      pInv.setItem(chosen.slot, undefined);
+      player.sendMessage(`\u00A7aGave ${formatItemName(chosen.item.typeId)} to Borya!`);
+    }
+  }
+  return openInventoryTransfer(player);
+}
+
+export async function openSkillsMenu(player) {
+  const state = getState();
+  const form = new ActionFormData()
+    .title("[K] Borya's Skills")
+    .body(
+      `\u00A7lBorya Milestones:\u00A7r Tools Tier ${state.borya.toolsTier}/5\n` +
+      `\u00A7lFight:\u00A7r Lvl ${state.fight.level} (${state.fight.points} pts available)\n` +
+      `\u00A7lMine:\u00A7r Lvl ${state.mine.level} (${state.mine.points} pts available)`
+    )
+    .button(`Borya Branch\n(Core Milestones)`, "textures/items/companion_book")
+    .button(`Fight Branch (${state.fight.points} pts)\nSwords, Armor, Bow, Tactics`, "textures/items/diamond_sword")
+    .button(`Mine Branch (${state.mine.points} pts)\nPickaxes, Fortune, Solo Mining`, "textures/items/diamond_pickaxe")
+    .button("\u00A78Animal Husbandry (Locked)\nUnlocks in a future update", "textures/items/wheat")
+    .button("\u00A78Gardening (Locked)\nUnlocks in a future update", "textures/items/iron_hoe")
+    .button("\u00A78Friendship (Locked)\nUnlocks in a future update", "textures/items/apple_golden");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;

@@ -1,0 +1,71 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "borya:borya",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/borya",
+        "sleeping": "textures/entity/borya2",
+        "face": "textures/entity/peeper_eyes",
+        "vein": "textures/entity/vein"
+      },
+      "geometry": {
+        "default": "geometry.humanoid.custom",
+        "face": "geometry.borya_face",
+        "vein": "geometry.borya_vein"
+      },
+      "animations": {
+        "look_at_target": "animation.humanoid.look_at_target.default",
+        "player_motion": "animation.borya.player_motion",
+        "sneak": "animation.player.sneaking",
+        "crouch": "animation.borya.crouch",
+        "holding": "animation.borya.holding",
+        "combat_swing": "animation.humanoid.attack.rotations",
+        "break": "animation.borya.break",
+        "place": "animation.borya.place",
+        "use": "animation.borya.use",
+        "sit": "animation.borya.sit",
+        "sleep": "animation.borya.sleep",
+        "eye_gaze": "animation.borya.eye_gaze",
+        "blink": "animation.borya.blink",
+        "anger_emblem": "animation.borya.anger_emblem",
+        "expression_blink": "animation.borya.expression_blink",
+        "expression_happy": "animation.borya.expression_happy",
+        "expression_angry": "animation.borya.expression_angry",
+        "expression_sleepy": "animation.borya.expression_sleepy",
+        "expression_curious": "animation.borya.expression_curious",
+        "general": "controller.animation.borya.general"
+      },
+      "scripts": {
+        "scale": "0.94",
+        "initialize": [
+          "variable.attack_time = 0.0;"
+        ],
+        "animate": [
+          "look_at_target",
+          "player_motion",
+          { "crouch": "query.is_sneaking" },
+          { "holding": "query.get_equipped_item_name(0) != ''" },
+          { "combat_swing": "variable.attack_time > 0" },
+          "eye_gaze",
+          "blink",
+          "anger_emblem",
+          "general"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.borya",
+        "controller.render.borya_face",
+        "controller.render.borya_vein"
+      ],
+      "enable_attachables": true,
+      "spawn_egg": {
+        "base_color": "#14161D",
+        "overlay_color": "#E59A28"
+      }
+    }
+  }
+}

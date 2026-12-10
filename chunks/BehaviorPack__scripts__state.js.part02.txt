@@ -1,0 +1,18 @@
+# BehaviorPack/scripts/state.js lines 251-267
+export function getToolTierLimit(state) {
+  return state.borya.toolsTier || 1;
+}
+
+export function formatBar(value, max = 10, width = 10) {
+  const clamped = Math.max(0, Math.min(max, value));
+  const filled = Math.round((clamped / max) * width);
+  return "\u00A7a" + "|".repeat(filled) + "\u00A77" + "|".repeat(width - filled) + "\u00A7r";
+}
+
+export function clampMeter(v) {
+  return Math.max(0, Math.min(10, Math.round(v * 100) / 100));
+}
+
+export function isAngry(state, currentTick) {
+  return state.meatStolen || (state.angryUntilTick > currentTick);
+}

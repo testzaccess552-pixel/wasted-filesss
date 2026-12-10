@@ -1,0 +1,434 @@
+{
+  "entries": [
+    {
+      "path": "BehaviorPack/entities/borya.behavior.json",
+      "kind": "text",
+      "bytes": 13177,
+      "lines": 378,
+      "raw": "raw/BehaviorPack/entities/borya.behavior.json",
+      "chunks": [
+        "chunks/BehaviorPack__entities__borya.behavior.json.part01.txt",
+        "chunks/BehaviorPack__entities__borya.behavior.json.part02.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/functions/borya/wake.mcfunction",
+      "kind": "binary",
+      "bytes": 23,
+      "lines": null,
+      "raw": "raw/BehaviorPack/functions/borya/wake.mcfunction",
+      "chunks": []
+    },
+    {
+      "path": "BehaviorPack/items/companion_book.json",
+      "kind": "text",
+      "bytes": 485,
+      "lines": 23,
+      "raw": "raw/BehaviorPack/items/companion_book.json",
+      "chunks": [
+        "chunks/BehaviorPack__items__companion_book.json.part01.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/loot_tables/entities/borya_equipment.json",
+      "kind": "text",
+      "bytes": 18,
+      "lines": 3,
+      "raw": "raw/BehaviorPack/loot_tables/entities/borya_equipment.json",
+      "chunks": [
+        "chunks/BehaviorPack__loot_tables__entities__borya_equipment.json.part01.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/manifest.json",
+      "kind": "text",
+      "bytes": 883,
+      "lines": 36,
+      "raw": "raw/BehaviorPack/manifest.json",
+      "chunks": [
+        "chunks/BehaviorPack__manifest.json.part01.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/pack_icon.png",
+      "kind": "image",
+      "bytes": 19126,
+      "lines": null,
+      "raw": "raw/BehaviorPack/pack_icon.png",
+      "chunks": []
+    },
+    {
+      "path": "BehaviorPack/recipes/companion_book.json",
+      "kind": "text",
+      "bytes": 471,
+      "lines": 28,
+      "raw": "raw/BehaviorPack/recipes/companion_book.json",
+      "chunks": [
+        "chunks/BehaviorPack__recipes__companion_book.json.part01.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/scripts/ai.js",
+      "kind": "text",
+      "bytes": 102470,
+      "lines": 2977,
+      "raw": "raw/BehaviorPack/scripts/ai.js",
+      "chunks": [
+        "chunks/BehaviorPack__scripts__ai.js.part01.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part02.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part03.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part04.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part05.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part06.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part07.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part08.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part09.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part10.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part11.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part12.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/scripts/dialogue.js",
+      "kind": "text",
+      "bytes": 310923,
+      "lines": 216,
+      "raw": "raw/BehaviorPack/scripts/dialogue.js",
+      "chunks": [
+        "chunks/BehaviorPack__scripts__dialogue.js.part01.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/scripts/gear.js",
+      "kind": "text",
+      "bytes": 32787,
+      "lines": 888,
+      "raw": "raw/BehaviorPack/scripts/gear.js",
+      "chunks": [
+        "chunks/BehaviorPack__scripts__gear.js.part01.txt",
+        "chunks/BehaviorPack__scripts__gear.js.part02.txt",
+        "chunks/BehaviorPack__scripts__gear.js.part03.txt",
+        "chunks/BehaviorPack__scripts__gear.js.part04.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/scripts/main.js",
+      "kind": "text",
+      "bytes": 18586,
+      "lines": 546,
+      "raw": "raw/BehaviorPack/scripts/main.js",
+      "chunks": [
+        "chunks/BehaviorPack__scripts__main.js.part01.txt",
+        "chunks/BehaviorPack__scripts__main.js.part02.txt",
+        "chunks/BehaviorPack__scripts__main.js.part03.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/scripts/pathfinding.js",
+      "kind": "text",
+      "bytes": 12324,
+      "lines": 405,
+      "raw": "raw/BehaviorPack/scripts/pathfinding.js",
+      "chunks": [
+        "chunks/BehaviorPack__scripts__pathfinding.js.part01.txt",
+        "chunks/BehaviorPack__scripts__pathfinding.js.part02.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/scripts/state.js",
+      "kind": "text",
+      "bytes": 9078,
+      "lines": 267,
+      "raw": "raw/BehaviorPack/scripts/state.js",
+      "chunks": [
+        "chunks/BehaviorPack__scripts__state.js.part01.txt",
+        "chunks/BehaviorPack__scripts__state.js.part02.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/scripts/ui.js",
+      "kind": "text",
+      "bytes": 40678,
+      "lines": 1076,
+      "raw": "raw/BehaviorPack/scripts/ui.js",
+      "chunks": [
+        "chunks/BehaviorPack__scripts__ui.js.part01.txt",
+        "chunks/BehaviorPack__scripts__ui.js.part02.txt",
+        "chunks/BehaviorPack__scripts__ui.js.part03.txt",
+        "chunks/BehaviorPack__scripts__ui.js.part04.txt",
+        "chunks/BehaviorPack__scripts__ui.js.part05.txt"
+      ]
+    },
+    {
+      "path": "BehaviorPack/texts/en_US.lang",
+      "kind": "text",
+      "bytes": 741,
+      "lines": 17,
+      "raw": "raw/BehaviorPack/texts/en_US.lang",
+      "chunks": [
+        "chunks/BehaviorPack__texts__en_US.lang.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/animation_controllers/borya.animation_controllers.json",
+      "kind": "text",
+      "bytes": 3419,
+      "lines": 111,
+      "raw": "raw/ResourcePack/animation_controllers/borya.animation_controllers.json",
+      "chunks": [
+        "chunks/ResourcePack__animation_controllers__borya.animation_controllers.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/animations/borya.animation.json",
+      "kind": "text",
+      "bytes": 9186,
+      "lines": 316,
+      "raw": "raw/ResourcePack/animations/borya.animation.json",
+      "chunks": [
+        "chunks/ResourcePack__animations__borya.animation.json.part01.txt",
+        "chunks/ResourcePack__animations__borya.animation.json.part02.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/animations/borya_player.animation.json",
+      "kind": "text",
+      "bytes": 1353,
+      "lines": 38,
+      "raw": "raw/ResourcePack/animations/borya_player.animation.json",
+      "chunks": [
+        "chunks/ResourcePack__animations__borya_player.animation.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/entity/borya.entity.json",
+      "kind": "text",
+      "bytes": 2400,
+      "lines": 71,
+      "raw": "raw/ResourcePack/entity/borya.entity.json",
+      "chunks": [
+        "chunks/ResourcePack__entity__borya.entity.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/manifest.json",
+      "kind": "text",
+      "bytes": 476,
+      "lines": 18,
+      "raw": "raw/ResourcePack/manifest.json",
+      "chunks": [
+        "chunks/ResourcePack__manifest.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/models/entity/borya_face.geo.json",
+      "kind": "text",
+      "bytes": 3584,
+      "lines": 136,
+      "raw": "raw/ResourcePack/models/entity/borya_face.geo.json",
+      "chunks": [
+        "chunks/ResourcePack__models__entity__borya_face.geo.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/pack_icon.png",
+      "kind": "image",
+      "bytes": 19126,
+      "lines": null,
+      "raw": "raw/ResourcePack/pack_icon.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/render_controllers/borya.render_controllers.json",
+      "kind": "text",
+      "bytes": 885,
+      "lines": 46,
+      "raw": "raw/ResourcePack/render_controllers/borya.render_controllers.json",
+      "chunks": [
+        "chunks/ResourcePack__render_controllers__borya.render_controllers.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/sounds/calm1.ogg",
+      "kind": "binary",
+      "bytes": 7162,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/calm1.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/calm2.ogg",
+      "kind": "binary",
+      "bytes": 8521,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/calm2.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/calm3.ogg",
+      "kind": "binary",
+      "bytes": 7394,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/calm3.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/calm4.ogg",
+      "kind": "binary",
+      "bytes": 9456,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/calm4.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/calm5.ogg",
+      "kind": "binary",
+      "bytes": 7967,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/calm5.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/calm6.ogg",
+      "kind": "binary",
+      "bytes": 12234,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/calm6.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/mad1.ogg",
+      "kind": "binary",
+      "bytes": 11548,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/mad1.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/mad2.ogg",
+      "kind": "binary",
+      "bytes": 9517,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/mad2.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/mad3.ogg",
+      "kind": "binary",
+      "bytes": 9605,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/mad3.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/mad4.ogg",
+      "kind": "binary",
+      "bytes": 10231,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/mad4.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/mad5.ogg",
+      "kind": "binary",
+      "bytes": 9771,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/mad5.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/skills/purr1.ogg",
+      "kind": "binary",
+      "bytes": 17025,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/skills/purr1.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/skills/purr2.ogg",
+      "kind": "binary",
+      "bytes": 17243,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/skills/purr2.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/skills/riser_spawner.ogg",
+      "kind": "binary",
+      "bytes": 12855,
+      "lines": null,
+      "raw": "raw/ResourcePack/sounds/skills/riser_spawner.ogg",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/sounds/sound_definitions.json",
+      "kind": "text",
+      "bytes": 1243,
+      "lines": 62,
+      "raw": "raw/ResourcePack/sounds/sound_definitions.json",
+      "chunks": [
+        "chunks/ResourcePack__sounds__sound_definitions.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/texts/en_US.lang",
+      "kind": "text",
+      "bytes": 741,
+      "lines": 17,
+      "raw": "raw/ResourcePack/texts/en_US.lang",
+      "chunks": [
+        "chunks/ResourcePack__texts__en_US.lang.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/textures/entity/borya.png",
+      "kind": "image",
+      "bytes": 1018,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/borya.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/borya2.png",
+      "kind": "image",
+      "bytes": 1481,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/borya2.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/peeper_eyes.png",
+      "kind": "image",
+      "bytes": 983,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/peeper_eyes.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/vein.png",
+      "kind": "image",
+      "bytes": 234,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/vein.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/item_texture.json",
+      "kind": "text",
+      "bytes": 182,
+      "lines": 9,
+      "raw": "raw/ResourcePack/textures/item_texture.json",
+      "chunks": [
+        "chunks/ResourcePack__textures__item_texture.json.part01.txt"
+      ]
+    },
+    {
+      "path": "ResourcePack/textures/items/companion_book.png",
+      "kind": "image",
+      "bytes": 231,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/items/companion_book.png",
+      "chunks": []
+    }
+  ]
+}

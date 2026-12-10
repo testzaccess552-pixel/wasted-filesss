@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 501-750
+    if (!state.metPlayer) {
+      state.metPlayer = true;
+      system.runTimeout(() => {
+        const b = findBoryaEntity(getState());
+        say(b, "first_meet", { cooldownTicks: 20 });
+      }, 30);
+    }
+    return borya;
+  } catch {
+    return null;
+  }
+}
+
+export function isUnderground(borya) {
+  try {
+    const dim = borya.dimension;
+    const loc = borya.location;
+    if (loc.y < 54) return true;
+    const bx = Math.floor(loc.x);
+    const by = Math.floor(loc.y);
+    const bz = Math.floor(loc.z);
+    for (let dy = 2; dy <= 10; dy++) {
+      const blk = dim.getBlock({ x: bx, y: by + dy, z: bz });
+      if (blk && blk.isSolid && !LOG_BLOCKS.has(blk.typeId) && !blk.typeId.includes("leaves")) {
+        return true;
+      }
+    }
+  } catch {}
+  return false;
+}
+
+function isPassable(blk) {
+  return blk && (!blk.isSolid || blk.typeId.includes("door") || blk.typeId.includes("carpet") || blk.typeId.includes("snow_layer"));
+}
+
+/**
+ * Picks a thank-you line that matches the item actually received, so Borya no
+ * longer announces "totem / netherite / diamond" when handed dirt or sticks.
+ */
+export function giftReaction(typeId) {
+  if (!typeId) return { key: "gift_item", opts: { vars: { item: "that" } } };
+  const tag = VALUABLE_GIFT_TAGS[typeId];
+  if (tag) return { key: "gift_valuable", opts: { tag, vars: { item: formatItemName(typeId) } } };
+  if (FOOD_VALUES[typeId]) return { key: "hunger_thanks", opts: {} };
+  return { key: "gift_item", opts: { vars: { item: formatItemName(typeId) } } };
+}
+
+function isBreakableByBorya(typeId) {
+  if (!typeId || typeId === "minecraft:air") return false;
+  if (
+    typeId.includes("bedrock") || typeId.includes("barrier") ||
+    typeId.includes("command_block") || typeId.includes("chest") ||
+    typeId.includes("shulker") || typeId.includes("spawner") ||
+    typeId.includes("portal") || typeId.includes("water") ||
+    typeId.includes("lava") || typeId.includes("beacon")
+  ) return false;
+  if (BREAKABLE_NATURAL.has(typeId)) return true;
+  if (typeId.includes("_log") || typeId.includes("_wood") || typeId.includes("leaves")) return true;
+  if (typeId.includes("_ore") || typeId.includes("deepslate")) return true;
+  if (typeId.includes("stone") || typeId.includes("_planks")) return true;
+  return false;
+}
+
+function blockDropFor(typeId) {
+  if (ORE_BLOCKS[typeId]) return ORE_BLOCKS[typeId].drop;
+  if (LOG_ITEMS.has(typeId) || BUILDING_BLOCKS.has(typeId)) return typeId;
+  if (typeId === "minecraft:stone") return "minecraft:cobblestone";
+  if (typeId === "minecraft:grass_block") return "minecraft:dirt";
+  if (typeId.includes("_log")) return typeId;
+  return null;
+}
+
+function giveGathered(borya, state, typeId, amount) {
+  if (!typeId || amount <= 0) return;
+  try {
+    const container = getBoryaContainer(borya);
+    const stack = new ItemStack(typeId, amount);
+    if (container) {
+      const leftover = container.addItem(stack);
+      if (leftover) {
+        try { borya.dimension.spawnItem(leftover, borya.location); } catch {}
+      }
+    } else {
+      try { borya.dimension.spawnItem(stack, borya.location); } catch {}
+    }
+    refreshBagSummary(borya, state);
+  } catch {}
+}
+
+function addLoot(order, typeId, amount = 1) {
+  if (!order) return;
+  order.loot = order.loot || {};
+  order.loot[typeId] = (order.loot[typeId] || 0) + amount;
+}
+
+function breakBlockAt(borya, state, pos, trackOrder) {
+  try {
+    const blk = borya.dimension.getBlock(pos);
+    if (!blk || !isBreakableByBorya(blk.typeId)) return false;
+    // Strict reach: never break a block Borya cannot touch.
+    const center = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 };
+    if (dist(borya.location, center) > REACH_HARD) return false;
+    const typeId = blk.typeId;
+    if (state.gear.mainhand) showHeldItem(borya, state.gear.mainhand);
+    flashAction(borya, 1, 18);
+    borya.dimension.setBlockType(pos, "minecraft:air");
+    try { borya.dimension.playSound("dig.stone", pos, { volume: 0.7, pitch: 1.0 }); } catch {}
+    const drop = blockDropFor(typeId);
+    if (drop) {
+      giveGathered(borya, state, drop, 1);
+      if (trackOrder) addLoot(trackOrder, drop, 1);
+    }
+    state.meters.energy = clampMeter(state.meters.energy - 0.03);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Plays one player-like swing against a block: arm animation, dig sound and a
+ * block-hit particle. Used for the repeated 5-tick break / place / use cycles.
+ */
+export function playSwingFeedback(borya, pos, soundId = "dig.stone", pitch = 1.0) {
+  if (!borya || !borya.isValid) return;
+  triggerActionSwing(borya);
+  try {
+    borya.dimension.playSound(soundId, pos, { volume: 0.7, pitch });
+  } catch {}
+  const candidates = [
+    "minecraft:block_destruct",
+    "minecraft:basic_crit_particle",
+    "minecraft:critical_hit_emitter"
+  ];
+  for (const id of candidates) {
+    try {
+      borya.dimension.spawnParticle(id, {
+        x: pos.x + 0.5,
+        y: pos.y + 0.5,
+        z: pos.z + 0.5
+      });
+      break;
+    } catch {}
+  }
+}
+
+/**
+ * Puts the right tool for a job into Borya's hand: he keeps his equipped tool
+ * when it already fits, otherwise he takes a matching tool from his bag.
+ */
+function equipToolForTask(borya, state, kind) {
+  const container = getBoryaContainer(borya);
+  if (!container) return null;
+  const isTool = id => {
+    if (!id) return false;
+    if (kind === "axe") return id.includes("_axe");
+    if (kind === "pickaxe") return id.includes("_pickaxe");
+    if (kind === "shovel" || kind === "spade") return id.includes("_shovel");
+    if (kind === "sword") return id.includes("_sword");
+    if (kind === "hoe") return id.includes("_hoe");
+    if (kind === "bow") return id === "minecraft:bow";
+    if (kind && kind.startsWith("minecraft:")) return id === kind;
+    return id.includes("_pickaxe") || id.includes("_axe") || id.includes("_shovel") || id.includes("_sword");
+  };
+  if (isTool(state.gear.mainhand)) return state.gear.mainhand;
+  for (let i = 0; i < container.size; i++) {
+    const it = container.getItem(i);
+    if (!it || !isTool(it.typeId)) continue;
+    const id = it.typeId;
+    takeBagMatching(container, x => x.typeId === id, 1);
+    state.gear.mainhand = id;
+    showHeldItem(borya, id);
+    refreshBagSummary(borya, state);
+    saveState();
+    return id;
+  }
+  return null;
+}
+
+/**
+ * Player-like break cycle: Borya swings every 5 ticks until the block gives
+ * way. `opts.onBreak` performs the real break and the rewards.
+ * Returns true on the tick the block actually breaks.
+ */
+function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
+  const swing = order.swing;
+  const same = Boolean(
+    swing &&
+    swing.pos &&
+    swing.pos.x === targetPos.x &&
+    swing.pos.y === targetPos.y &&
+    swing.pos.z === targetPos.z
+  );
+
+  if (!same) {
+    const tool = opts.toolKind ? equipToolForTask(borya, state, opts.toolKind) : null;
+    const held = tool || opts.holdItem;
+    order.swing = { pos: { ...targetPos }, tick, count: 0, tool: held || state.gear.mainhand };
+    if (held) showHeldItem(borya, held);
+    flashAction(borya, 1, SWING_INTERVAL + 1);
+    playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
+    return false;
+  }
+
+  // The target disappeared (someone else mined it) â€” drop the cycle.
+  try {
+    const blk = borya.dimension.getBlock(targetPos);
+    const stillThere = blk && (
+      opts.expectType === "ore" ? Boolean(ORE_BLOCKS[blk.typeId])
+        : opts.expectType === "log" ? LOG_BLOCKS.has(blk.typeId)
+        : opts.expectType ? blk.typeId === opts.expectType
+        : true
+    );
+    if (!stillThere) {
+      order.swing = null;
+      return false;
+    }
+  } catch {}
+
+  if (tick - swing.tick < SWING_INTERVAL) return false;
+  swing.tick = tick;
+  swing.count += 1;
+  flashAction(borya, 1, SWING_INTERVAL + 1);
+  playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
+
+  // Issue 7: number of swings scales with block hardness and the equipped tool.
+  let needed = opts.swings || SWINGS_TO_BREAK;
+  if (opts.hardness && opts.hardness > 0) {
+    const toolSpeed = getToolSpeedMultiplier(swing.tool);
+    const ticksRequired = Math.max(4, Math.ceil((opts.hardness * 30) / toolSpeed));
+    needed = Math.max(2, Math.ceil(ticksRequired / SWING_INTERVAL));
+  }
+  if (swing.count < needed) return false;
+  order.swing = null;
+  if (typeof opts.onBreak === "function") opts.onBreak();
+  return true;
+}
+
+/**
+ * Breaks a blocking block in front of Borya so he can squeeze through.
+ */
+function tryBreakAround(borya, state, tick, targetPos) {
+  if (state.fainted || state.sleeping) return false;
+  if (tick - stuckTracker.lastBreakTick < 10) return false;
+
+  const loc = borya.location;
+  const dim = borya.dimension;
+  let dx = 0;
+  let dz = 0;
+  if (targetPos) {

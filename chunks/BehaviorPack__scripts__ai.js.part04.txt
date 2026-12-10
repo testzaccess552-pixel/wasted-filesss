@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 751-1000
+    dx = targetPos.x - loc.x;
+    dz = targetPos.z - loc.z;
+  }
+  let len = Math.sqrt(dx * dx + dz * dz);
+  if (len < 0.01) {
+    try {
+      const rot = borya.getRotation();
+      const rad = (rot.y * Math.PI) / 180;
+      dx = -Math.sin(rad);
+      dz = Math.cos(rad);
+      len = 1;
+    } catch {
+      dx = 0;
+      dz = 1;
+      len = 1;
+    }
+  }
+  const nx = dx / len;
+  const nz = dz / len;
+  const bx = Math.floor(loc.x);
+  const by = Math.floor(loc.y + 0.1);
+  const bz = Math.floor(loc.z);
+
+  const candidates = [];
+  for (const ahead of [1.0, 0.6]) {
+    const fx = Math.floor(loc.x + nx * ahead);
+    const fz = Math.floor(loc.z + nz * ahead);
+    candidates.push({ x: fx, y: by, z: fz });
+    candidates.push({ x: fx, y: by + 1, z: fz });
+  }
+  candidates.push({ x: bx, y: by + 2, z: bz });
+  candidates.push({ x: bx, y: by + 1, z: bz });
+
+  let broken = 0;
+  for (const p of candidates) {
+    if (broken >= 2) break;
+    if (targetPos && p.x === targetPos.x && p.y === targetPos.y && p.z === targetPos.z) continue;
+    try {
+      const blk = dim.getBlock(p);
+      if (!blk || !isBreakableByBorya(blk.typeId)) continue;
+      if (breakBlockAt(borya, state, p, state.activeOrder)) broken += 1;
+    } catch {}
+  }
+
+  if (broken > 0) {
+    stuckTracker.lastBreakTick = tick;
+    stuckTracker.count = 0;
+    say(borya, "stuck_dig", { cooldownTicks: 150 });
+    saveState();
+    return true;
+  }
+  return false;
+}
+
+function trackStuck(borya, state, tick, targetPos) {
+  const loc = borya.location;
+  if (!stuckTracker.initialized) {
+    stuckTracker.x = loc.x;
+    stuckTracker.y = loc.y;
+    stuckTracker.z = loc.z;
+    stuckTracker.initialized = true;
+    return;
+  }
+  const dx = loc.x - stuckTracker.x;
+  const dy = loc.y - stuckTracker.y;
+  const dz = loc.z - stuckTracker.z;
+  // Vertical progress counts too, so being pinned against a wall or stuck on
+  // a pillar is detected as well (Phase 2 Fix 1).
+  const moved = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (moved < 0.15) {
+    stuckTracker.count += 1;
+  } else {
+    stuckTracker.count = 0;
+    stuckTracker.x = loc.x;
+    stuckTracker.y = loc.y;
+    stuckTracker.z = loc.z;
+  }
+  if (stuckTracker.count >= 15) {
+    // 15-tick stuck detection: throw the cached route away so the next
+    // approach recomputes a detour instead of freezing.
+    clearPath();
+    tryBreakAround(borya, state, tick, targetPos);
+    stuckTracker.count = 0;
+    stuckTracker.x = loc.x;
+    stuckTracker.y = loc.y;
+    stuckTracker.z = loc.z;
+  }
+}
+
+// Strict reach limits (Phase 2 Fix 1).
+// REACH_HARD   - Borya may never touch a target farther away than this.
+// REACH_APPROACH - the A* goal radius: Borya paths to a stand cell this close.
+const REACH_HARD = 3.8;
+const REACH_APPROACH = 3.2;
+// Kept for backwards compatibility with older call sites.
+const REACH_DISTANCE = REACH_HARD;
+
+// Swing cadence for break / place / use actions (5 ticks like a player swing).
+const SWING_INTERVAL = 5;
+// Swings needed before a block gives way (scaled by hardness below).
+const SWINGS_TO_BREAK = 3;
+
+const UNPLACEABLE_TARGETS = new Set([
+  "minecraft:water", "minecraft:flowing_water",
+  "minecraft:lava", "minecraft:flowing_lava"
+]);
+const badPlacementTypes = new Set();
+const actionTokens = new Map();
+
+function getBlockSafe(dim, pos) {
+  try { return dim.getBlock(pos); } catch { return undefined; }
+}
+
+function isReplaceableBlock(block) {
+  return Boolean(block) && !block.isSolid && !UNPLACEABLE_TARGETS.has(block.typeId);
+}
+
+function findPlaceableStack(borya, forTypeId = null) {
+  const container = getBoryaContainer(borya);
+  if (!container) return null;
+  const seen = new Set();
+  const candidates = [];
+
+  for (let i = 0; i < container.size; i++) {
+    const it = container.getItem(i);
+    if (!it) continue;
+    const id = it.typeId;
+    if (id === BOOK_ITEM_ID || seen.has(id)) continue;
+    if (forTypeId ? id !== forTypeId : id === "minecraft:crafting_table") continue;
+    if (!forTypeId && badPlacementTypes.has(id)) continue;
+    try {
+      if (!BlockPermutation.resolve(id)) continue;
+    } catch {
+      continue;
+    }
+    seen.add(id);
+    if (forTypeId) return { id };
+    let priority = 3;
+    if (BUILDING_BLOCKS.has(id) || PILLAR_FALLBACK.includes(id)) priority = 1;
+    else if (LOG_ITEMS.has(id)) priority = 2;
+    candidates.push({ id, priority });
+  }
+
+  candidates.sort((a, b) => a.priority - b.priority);
+  return candidates[0] || null;
+}
+
+/**
+ * True when the block cell would intersect Borya's own body.
+ * Borya's collision box is 0.6 x 1.75, matching entities/borya.behavior.json.
+ */
+function blocksBorya(borya, pos) {
+  try {
+    const loc = borya.location;
+    const half = 0.3;
+    const minX = loc.x - half;
+    const maxX = loc.x + half;
+    const minY = loc.y;
+    const maxY = loc.y + 1.75;
+    const minZ = loc.z - half;
+    const maxZ = loc.z + half;
+    const bx = pos.x;
+    const by = pos.y;
+    const bz = pos.z;
+    return (
+      maxX > bx && minX < bx + 1 &&
+      maxY > by && minY < by + 1 &&
+      maxZ > bz && minZ < bz + 1
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Task 3: reason code of the last placement attempt (for in-game debugging).
+export let lastPlacementReason = "none";
+const PLACEMENT_DEBUG = false;
+const placementLogged = new Set();
+function placementFail(code, typeId) {
+  lastPlacementReason = code;
+  if (PLACEMENT_DEBUG) {
+    const key = code + "|" + typeId;
+    if (!placementLogged.has(key)) {
+      placementLogged.add(key);
+      try { console.warn("[Borya placement] " + code + " for " + typeId); } catch {}
+    }
+  }
+  return false;
+}
+
+function boryaCardinal(borya) {
+  try {
+    const v = borya.getViewDirection();
+    if (Math.abs(v.x) > Math.abs(v.z)) return v.x > 0 ? "east" : "west";
+    return v.z > 0 ? "south" : "north";
+  } catch {
+    return "north";
+  }
+}
+
+/**
+ * Task 3: the single placement pipeline.
+ * Floors coordinates, enforces 3.8 reach and an AABB self-overlap test,
+ * validates replaceable + support, resolves directional permutations with a
+ * cardinal -> facing_direction -> bare fallback, verifies the result, and
+ * consumes from Borya's real storage through one shared consume function.
+ */
+export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true, requireSupport = true) {
+  if (!borya || !borya.isValid || !typeId) return placementFail("no-borya", typeId);
+  const dim = borya.dimension;
+  const bx = Math.floor(pos.x);
+  const by = Math.floor(pos.y);
+  const bz = Math.floor(pos.z);
+  const cell = { x: bx, y: by, z: bz };
+
+  let target;
+  try { target = dim.getBlock(cell); } catch { return placementFail("getblock-threw", typeId); }
+  if (!target) return placementFail("no-target", typeId);
+  if (!isReplaceableBlock(target)) return placementFail("not-replaceable", typeId);
+
+  if (requireSupport) {
+    let support;
+    try { support = dim.getBlock({ x: bx, y: by - 1, z: bz }); } catch { support = undefined; }
+    if (!support || !support.isSolid) return placementFail("no-support", typeId);
+  }
+
+  const center = { x: bx + 0.5, y: by + 0.5, z: bz + 0.5 };
+  if (dist(borya.location, center) > 3.8) return placementFail("reach", typeId);
+
+  // AABB self-overlap: Borya is 0.6 x 1.75.
+  const loc = borya.location;
+  const dx = loc.x - center.x;
+  const dz = loc.z - center.z;
+  const yOverlap = loc.y < by + 1 && loc.y + 1.75 > by;
+  if (Math.abs(dx) < 0.8 && Math.abs(dz) < 0.8 && yOverlap) return placementFail("self-overlap", typeId);
+
+  // One shared consume function bound to Borya's REAL storage.
+  const consumeItemFn = (tid, dryRun = false) => {
+    const container = getBoryaContainer(borya);
+    if (!container) return false;
+    for (let i = 0; i < container.size; i++) {
+      const it = container.getItem(i);
+      if (!it || it.typeId !== tid) continue;
+      if (dryRun) return true;
+      if (it.amount <= 1) container.setItem(i, undefined);
+      else { it.amount -= 1; container.setItem(i, it); }
+      refreshBagSummary(borya, state);
+      return true;
+    }
+    return false;

@@ -1,0 +1,47 @@
+# ResourcePack/render_controllers/borya.render_controllers.json lines 1-46
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.borya": {
+      "arrays": {
+        "textures": {
+          "Array.skins": [
+            "Texture.default",
+            "Texture.sleeping"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.skins[query.mark_variant]"
+      ]
+    },
+    "controller.render.borya_face": {
+      "geometry": "Geometry.face",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.face"
+      ]
+    },
+    "controller.render.borya_vein": {
+      "geometry": "Geometry.vein",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.vein"
+      ]
+    }
+  }
+}

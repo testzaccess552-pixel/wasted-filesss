@@ -1,0 +1,63 @@
+# ResourcePack/sounds/sound_definitions.json lines 1-62
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "borya.calm": {
+      "category": "neutral",
+      "sounds": [
+        "sounds/calm1",
+        "sounds/calm2",
+        "sounds/calm3",
+        "sounds/calm4",
+        "sounds/calm5",
+        "sounds/calm6"
+      ]
+    },
+    "borya.mad": {
+      "category": "neutral",
+      "sounds": [
+        "sounds/mad1",
+        "sounds/mad2",
+        "sounds/mad3",
+        "sounds/mad4",
+        "sounds/mad5"
+      ]
+    },
+    "borya.skills.purr": {
+      "category": "neutral",
+      "sounds": [
+        "sounds/skills/purr1",
+        "sounds/skills/purr2"
+      ]
+    },
+    "borya.skills.riser": {
+      "category": "neutral",
+      "sounds": [
+        "sounds/skills/riser_spawner"
+      ]
+    },
+    "borya.step": {
+      "category": "player",
+      "sounds": [
+        "sounds/step/grass1",
+        "sounds/step/grass2",
+        "sounds/step/grass3",
+        "sounds/step/gravel1"
+      ]
+    },
+    "borya.hurt": {
+      "category": "player",
+      "sounds": [
+        "sounds/damage/hit1",
+        "sounds/damage/hit2",
+        "sounds/damage/hit3"
+      ]
+    },
+    "borya.die": {
+      "category": "player",
+      "sounds": [
+        "sounds/damage/fallbig"
+      ]
+    }
+  }
+}

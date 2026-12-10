@@ -1,0 +1,47 @@
+# BehaviorPack/scripts/main.js lines 501-546
+          const arrow = borya.dimension.spawnEntity("minecraft:arrow", spawnAt);
+          arrow.applyImpulse({ x: (dx / len) * 2.1, y: (dy / len) * 2.1 + 0.15, z: (dz / len) * 2.1 });
+          playBoryaSound(borya, "random.bow");
+          bowCooldownTick = tick + 50;
+        } else {
+          say(borya, "fight_arrows_out", { cooldownTicks: 600 });
+        }
+      }
+    } catch {}
+  }
+
+  // Detect if player picked up meat Borya hunted right in front of him
+  if (state.lastHuntedPos && tick - state.lastHuntedTick > 10 && tick - state.lastHuntedTick < 120) {
+    try {
+      const meatLeft = borya.dimension.getEntities({
+        type: "minecraft:item",
+        location: state.lastHuntedPos,
+        maxDistance: 4.0
+      });
+      if (meatLeft.length === 0) {
+        const players = world.getAllPlayers();
+        const thief = players.find(p => p.dimension.id === borya.dimension.id && dist(p.location, state.lastHuntedPos) < 4.5);
+        if (thief) {
+          state.lastHuntedPos = null;
+          state.meatStolen = true;
+          state.meters.relationship = clampMeter(state.meters.relationship - 2.0);
+          state.angryUntilTick = tick + 1200;
+          syncBoryaBehavior(borya, state);
+          say(borya, "hit_back", { mad: true, cooldownTicks: 80 });
+          saveState();
+        }
+      }
+    } catch {}
+  }
+}, 10);
+
+system.runInterval(() => {
+  tickBoryaSlow(system.currentTick);
+}, 20);
+
+// Smooth 1-tick locomotion: commands, follow catch-up, and bed walking.
+// Without this loop Borya only used native pathing, which made commands crawl
+// and left him stuck on one-block ledges.
+system.runInterval(() => {
+  tickBoryaMove(system.currentTick);
+}, 1);

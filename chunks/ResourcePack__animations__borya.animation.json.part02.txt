@@ -1,0 +1,67 @@
+# ResourcePack/animations/borya.animation.json lines 251-316
+          "rotation": [ 0.0, 0.0, -12.0 ]
+        },
+        "eyebrow_right": {
+          "rotation": [ 0.0, 0.0, 12.0 ]
+        },
+        "pupil_left": {
+          "scale": [ 1.1, 1.1, 1.0 ]
+        },
+        "pupil_right": {
+          "scale": [ 1.1, 1.1, 1.0 ]
+        },
+        "head": {
+          "rotation": [ -6.0, 0.0, 0.0 ]
+        }
+      }
+    },
+    "animation.borya.expression_angry": {
+      "loop": true,
+      "bones": {
+        "eyebrow_left": {
+          "rotation": [ 0.0, 0.0, 18.0 ]
+        },
+        "eyebrow_right": {
+          "rotation": [ 0.0, 0.0, -18.0 ]
+        },
+        "pupil_left": {
+          "scale": [ 1.1, 0.72, 1.0 ]
+        },
+        "pupil_right": {
+          "scale": [ 1.1, 0.72, 1.0 ]
+        },
+        "head": {
+          "rotation": [ 4.0, 0.0, 0.0 ]
+        }
+      }
+    },
+    "animation.borya.expression_sleepy": {
+      "loop": true,
+      "bones": {
+        "eyelid_left": {
+          "scale": [ 1.0, 1.0, 1.0 ]
+        },
+        "eyelid_right": {
+          "scale": [ 1.0, 1.0, 1.0 ]
+        }
+      }
+    },
+    "animation.borya.expression_curious": {
+      "loop": true,
+      "bones": {
+        "eyebrow_right": {
+          "rotation": [ 0.0, 0.0, 14.0 ]
+        },
+        "pupil_left": {
+          "scale": [ 1.15, 1.15, 1.0 ]
+        },
+        "pupil_right": {
+          "scale": [ 1.15, 1.15, 1.0 ]
+        },
+        "head": {
+          "rotation": [ -4.0, 6.0, 0.0 ]
+        }
+      }
+    }
+  }
+}

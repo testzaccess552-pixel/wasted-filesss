@@ -1,0 +1,77 @@
+# BehaviorPack/scripts/ui.js lines 1001-1076
+  if (state.tired) {
+    say(borya, "tired");
+    player.sendMessage("\u00A7eBorya is tired and needs rest first.");
+    return;
+  }
+
+  if (res.selection === 0) {
+    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: tick };
+    state.task = "recall";
+    state.mode = "free";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "mcfriend.recall.done", { cooldownTicks: 300 });
+    player.sendMessage("\u00A7aBorya is on his way to you!");
+    return;
+  }
+
+  if (res.selection === 1) {
+    if (isRaining(borya.dimension)) {
+      say(borya, "wood_rain_refuse");
+      player.sendMessage("\u00A7eIt's raining! Borya will wait until the rain stops.");
+      return;
+    }
+    state.mode = "free";
+    state.activeOrder = { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} };
+    state.task = "chop_wood";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "wood_start");
+    return;
+  }
+
+  if (res.selection === 2) {
+    if (!state.borya.mineUnlocked) {
+      player.sendMessage("\u00A7eBorya hasn't learned the Mine branch yet! Take him underground and mine ore near him.");
+      return;
+    }
+    const pickCount = countItemInBag(borya, it => Boolean(PICKAXE_TIERS[it.typeId])) + (PICKAXE_TIERS[state.gear.mainhand] ? 1 : 0);
+    if (pickCount === 0) {
+      player.sendMessage("\u00A7eBorya has no pickaxe! Give him a pickaxe first.");
+      return;
+    }
+    state.mode = "free";
+    state.activeOrder = { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} };
+    state.task = "go_mining";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "mine_solo_go");
+    return;
+  }
+
+  if (res.selection === 3) {
+    if (isRaining(borya.dimension)) {
+      say(borya, "hunger_fetch_rain");
+      return;
+    }
+    state.mode = "free";
+    state.activeOrder = { type: "find_food", targetCount: 1, progress: 0, startedTick: tick };
+    state.task = "find_food";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "hunger_go");
+    return;
+  }
+
+  if (res.selection === 4) {
+    const started = runAutonomousCrafting(borya, state, (k, o) => say(borya, k, o));
+    if (started) {
+      state.task = "craft_item";
+      saveState();
+      player.sendMessage("\u00A7aBorya is heading to his workshop!");
+    } else {
+      player.sendMessage("\u00A7eBorya doesn't have the materials for that yet.");
+    }
+  }
+}

@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 2251-2500
+      targetPos = found.pos;
+      order.targetPos = targetPos;
+    }
+
+    const centerTarget = { x: targetPos.x + 0.5, y: targetPos.y, z: targetPos.z + 0.5 };
+    if (!approachTarget(borya, state, targetPos, tick)) {
+      say(borya, "out_of_reach", { cooldownTicks: 600 });
+      if (tryBuildReachStep(borya, state, centerTarget, tick)) return;
+      return;
+    }
+
+    const broke = runBreakCycle(borya, state, order, targetPos, tick, {
+      holdItem: state.gear.mainhand,
+      toolKind: "pickaxe",
+      expectType: "ore",
+      sound: "dig.stone",
+      hardness: getMiningHardness(getBlockSafe(dim, targetPos)?.typeId),
+      onBreak: () => {
+        try {
+          const blk = dim.getBlock(targetPos);
+          const oreInfo = blk ? ORE_BLOCKS[blk.typeId] : null;
+          if (blk && oreInfo) {
+            blk.setType("minecraft:air");
+            deductToolDurability(borya, state);
+
+            let dropCount = 1;
+            const fChance = hasMineSkill(state, "fortune_3") ? 0.55
+              : hasMineSkill(state, "fortune_2") ? 0.38
+              : hasMineSkill(state, "fortune_1") ? 0.22 : 0;
+            if (Math.random() < fChance) dropCount += 1;
+
+            const container = getBoryaContainer(borya);
+            if (container) container.addItem(new ItemStack(oreInfo.drop, dropCount));
+            else dim.spawnItem(new ItemStack(oreInfo.drop, dropCount), targetPos);
+            addLoot(order, oreInfo.drop, dropCount);
+
+            if (hasMineSkill(state, "finds") && Math.random() < 0.08 && container) {
+              const treasures = ["minecraft:golden_apple", "minecraft:amethyst_shard", "minecraft:music_disc_cat", "minecraft:name_tag"];
+              const pick = treasures[Math.floor(Math.random() * treasures.length)];
+              container.addItem(new ItemStack(pick, 1));
+              addLoot(order, pick, 1);
+              sayText(borya, `Look what I found in the rock: ${formatItemName(pick)}!`, { cooldownKey: "mine_find_rare" });
+            }
+
+            state.meters.energy = clampMeter(state.meters.energy - 0.16);
+            refreshBagSummary(borya, state);
+            awardMineXp(borya, state, 5);
+            order.progress += 1;
+          }
+        } catch {}
+      }
+    });
+    if (!broke) return;
+    order.targetPos = null;
+
+    if (order.progress >= order.targetCount || tick - order.startedTick >= mineDeadline) {
+      beginDelivery(borya, state, order, tick, "go_mining");
+    }
+    return;
+  }
+
+  if (order.type === "find_food") {
+    state.task = "find_food";
+    let prey = null;
+    if (order.preyId) {
+      try {
+        const candidate = world.getEntity(order.preyId);
+        if (candidate && candidate.isValid && candidate.dimension.id === dim.id) prey = candidate;
+      } catch {}
+    }
+    if (!prey) {
+      try {
+        const animals = dim.getEntities({ location: loc, maxDistance: 16 });
+        prey = animals.find(e => e.isValid && PASSIVE_PREY.has(e.typeId));
+        if (prey) order.preyId = prey.id;
+      } catch {}
+    }
+    if (!prey) {
+      say(borya, "hunger_around_empty");
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    if (dist(loc, prey.location) > 2.3) {
+      trackStuck(borya, state, tick, prey.location);
+      steerToward(borya, prey.location, SCRIPT_COMMAND_SPEED);
+      return;
+    }
+    try {
+      state.lastHuntedPos = { ...prey.location };
+      state.lastHuntedTick = tick;
+      prey.applyDamage(20, { cause: "entityAttack", damagingEntity: borya });
+      dim.playSound("mob.cat.hiss", loc, { volume: 0.8, pitch: 1.2 });
+    } catch {}
+    state.meters.energy = clampMeter(state.meters.energy - 0.18);
+    finishOrder(borya, state, "idle");
+    say(borya, "hunger_hunt");
+  }
+}
+
+/**
+ * Per-tick smooth movement loop for active orders, bed walking, and follow catch-up.
+ */
+export function tickBoryaMove(tick) {
+  const state = getState();
+  if (state.leftForever) return;
+  const borya = findBoryaEntity(state);
+  if (!borya) return;
+
+  if (state.activeOrder) {
+    stepActiveOrder(borya, state, tick);
+    return;
+  }
+
+  // Walking to assigned bed when sleepy/night
+  if (state.sleeping && state.bedPos && borya.dimension.id === state.bedDim) {
+    const dBed = dist(borya.location, state.bedPos);
+    if (dBed > 2.0 && dBed < 24) {
+      const bedTarget = { x: state.bedPos.x + 0.5, y: state.bedPos.y, z: state.bedPos.z + 0.5 };
+      trackStuck(borya, state, tick, bedTarget);
+      steerToward(borya, bedTarget, SCRIPT_WALK_SPEED);
+    }
+    return;
+  }
+
+  // In Follow mode: drive at the player's real walk/sprint speed so Borya never
+  // falls behind, while native pathfinding still handles tight spaces up close.
+  if (state.mode === "follow" && !state.fainted && !state.sleeping && !state.tired && !isAngry(state, tick)) {
+    const owner = getOwnerPlayer(state);
+    if (!owner || !owner.isValid || owner.dimension.id !== borya.dimension.id) return;
+    if (owner.location.y < 52 && !state.borya.mineUnlocked) return;
+
+    const dOwner = dist(borya.location, owner.location);
+    if (dOwner <= 2.2) return;
+
+    let ownerVel = { x: 0, y: 0, z: 0 };
+    try { ownerVel = owner.getVelocity(); } catch {}
+    const ownerSpeed = Math.sqrt(ownerVel.x * ownerVel.x + ownerVel.z * ownerVel.z);
+    const wantSprint = Boolean(owner.isSprinting) || ownerSpeed > 0.24 || dOwner > 8.0;
+
+    if (wantSprint !== lastSprintFlag) {
+      lastSprintFlag = wantSprint;
+      try {
+        borya.triggerEvent(wantSprint ? "borya:set_sprint" : "borya:clear_sprint");
+      } catch {}
+    }
+
+    // Issue 4: distance-capped pacing so native follow never hyper-sprints.
+    if (dOwner <= 10 && lastPaceKey !== "walk") {
+      lastPaceKey = "walk";
+      try { borya.triggerEvent("borya:set_speed_walk"); } catch {}
+    } else if (dOwner > 10 && dOwner <= 25 && lastPaceKey !== "jog") {
+      lastPaceKey = "jog";
+      try { borya.triggerEvent("borya:set_speed_jog"); } catch {}
+    }
+
+    // Issue 3: human-like sprint-jump rhythm across open ground while catching up.
+    if (wantSprint && dOwner >= 10 && dOwner <= 25 && tick - lastSprintHopTick >= 16) {
+      try {
+        const below = borya.dimension.getBlock({
+          x: Math.floor(borya.location.x),
+          y: Math.floor(borya.location.y - 0.1),
+          z: Math.floor(borya.location.z)
+        });
+        const head = borya.dimension.getBlock({
+          x: Math.floor(borya.location.x),
+          y: Math.floor(borya.location.y) + 2,
+          z: Math.floor(borya.location.z)
+        });
+        if (below && below.isSolid && (!head || !head.isSolid)) {
+          applyKnockback(borya, 0, 0, 0, 0.42);
+          lastSprintHopTick = tick;
+        }
+      } catch {}
+    }
+
+    // Match player speed, but never exceed player-sprint pace while catching up.
+    let speed = wantSprint ? SCRIPT_SPRINT_SPEED : SCRIPT_WALK_SPEED;
+    if (dOwner > 6.0) speed = Math.min(SCRIPT_SPRINT_SPEED, speed + Math.min(0.02, (dOwner - 6.0) * 0.002));
+
+    // Lead the moving player slightly so Borya keeps pace instead of lagging.
+    const leadX = owner.location.x + ownerVel.x * 3.5;
+    const leadZ = owner.location.z + ownerVel.z * 3.5;
+
+    let boryaVel = { x: 0, y: 0, z: 0 };
+    try { boryaVel = borya.getVelocity(); } catch {}
+    const boryaHorizSpeed = Math.sqrt(boryaVel.x * boryaVel.x + boryaVel.z * boryaVel.z);
+
+    // Break a path through if native follow stalls while returning to you.
+    if (dOwner > 2.5) trackStuck(borya, state, tick, owner.location);
+
+    // Let native follow_owner do the navigation up close, but take over with
+    // scripted steering when Borya must catch up, sprint, or is stuck on a step.
+    const stalled = boryaHorizSpeed < 0.08;
+
+    // Task 2: while the script steers manually, gate native follow_owner /
+    // random_stroll off; restore native AI once Borya is close (hysteresis).
+    const needManual = (wantSprint && dOwner > 4.0) || dOwner > 7.0;
+    if (!manualMoveMode && needManual) {
+      manualMoveMode = true;
+      try { borya.triggerEvent("borya:set_manual"); } catch {}
+    } else if (manualMoveMode && dOwner < 3.5) {
+      manualMoveMode = false;
+      try { borya.triggerEvent("borya:set_follow"); } catch {}
+    }
+
+    if ((wantSprint && dOwner > 4.0) || dOwner > 7.0 || (stalled && dOwner > 2.5)) {
+      steerToward(borya, { x: leadX, y: owner.location.y, z: leadZ }, speed);
+    }
+  }
+}
+
+export function tickBoryaFast(tick) {
+  const state = getState();
+  if (state.leftForever) return;
+  const owner = getOwnerPlayer(state);
+  const borya = findBoryaEntity(state);
+
+  if (!borya) {
+    if (owner && !state.spawnedOnce) {
+      ensureBoryaSpawned(owner);
+    }
+    return;
+  }
+
+  if (tick % 20 === 0) {
+    handleBoryaDroppedItems(borya, state, tick);
+  }
+
+  // Phase 2: notice when the player stops moving for a while.
+  tickAfkWatch(borya, state, owner, tick);
+
+  // Water rescue / fainting drowning
+  try {
+    const blk = borya.dimension.getBlock({
+      x: Math.floor(borya.location.x),
+      y: Math.floor(borya.location.y),
+      z: Math.floor(borya.location.z)
+    });
+    if (blk && blk.typeId.includes("water")) {
+      if (state.fainted) {
+        sayText(borya, LANG["mcfriend.faint.water"] || "Borya fainted in the water! Pull him out or he will drown!", {
+          mad: true,
+          cooldownKey: "faint_water",
+          cooldownTicks: 100
+        });
+        borya.applyDamage(1);
+      } else {
+        say(borya, "water_in", { cooldownTicks: 240 });
+        applyKnockback(borya, 0, 0, 0, 0.16);
+      }

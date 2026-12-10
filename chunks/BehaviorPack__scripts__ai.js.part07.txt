@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 1501-1750
+    } else if (wallAhead) {
+      // Two-block wall/trunk: choose the clearer side for a few ticks and slide around.
+      if (tick > detourUntilTick) {
+        const lx = -nz;
+        const lz = nx;
+        const leftFoot = dim.getBlock({ x: Math.floor(loc.x + lx * 0.9), y: by, z: Math.floor(loc.z + lz * 0.9) });
+        const leftHead = dim.getBlock({ x: Math.floor(loc.x + lx * 0.9), y: by + 1, z: Math.floor(loc.z + lz * 0.9) });
+        const rightFoot = dim.getBlock({ x: Math.floor(loc.x - lx * 0.9), y: by, z: Math.floor(loc.z - lz * 0.9) });
+        const rightHead = dim.getBlock({ x: Math.floor(loc.x - lx * 0.9), y: by + 1, z: Math.floor(loc.z - lz * 0.9) });
+        const leftClear = isPassable(leftFoot) && isPassable(leftHead);
+        const rightClear = isPassable(rightFoot) && isPassable(rightHead);
+        detourSign = leftClear && !rightClear ? 1 : !leftClear && rightClear ? -1 : (detourSign || 1);
+        detourUntilTick = tick + 18;
+      }
+      const sx = -nz * detourSign;
+      const sz = nx * detourSign;
+      nx = sx * 0.92 + nx * 0.08;
+      nz = sz * 0.92 + nz * 0.08;
+      const nLen = Math.sqrt(nx * nx + nz * nz) || 1;
+      nx /= nLen;
+      nz /= nLen;
+
+      // Also hop if the side path steps up one block.
+      const sFoot = dim.getBlock({ x: Math.floor(loc.x + nx * 0.8), y: by, z: Math.floor(loc.z + nz * 0.8) });
+      const sHead = dim.getBlock({ x: Math.floor(loc.x + nx * 0.8), y: by + 1, z: Math.floor(loc.z + nz * 0.8) });
+      if (sFoot && sFoot.isSolid && isPassable(sHead) && canJump) shouldJump = true;
+    } else if (gapAhead) {
+      // Issue 6: parkour-jump small gaps, otherwise bridge a deep chasm.
+      if (!gapDeep && canJump) {
+        shouldJump = true;
+      } else if (gapDeep && grounded && tick - lastBridgeTick >= 6) {
+        const material = findPlaceableStack(entity);
+        const bridgePos = { x: Math.floor(loc.x + nx * 1.0), y: Math.floor(loc.y) - 1, z: Math.floor(loc.z + nz * 1.0) };
+        if (material && placeBridgeAt(entity, bridgePos, material.id)) {
+          lastBridgeTick = tick;
+          showHeldItem(entity, material.id);
+          try { entity.setProperty("borya:is_sneaking", true); } catch {}
+        }
+      }
+    } else if (targetPos.y > loc.y + 0.6 && horiz < 2.5 && canJump) {
+      shouldJump = true;
+    }
+  } catch {}
+
+  // Task 2: do not overwrite head/body rotation every tick. Nudge the body
+  // toward the heading at most every 4 ticks when the delta is significant,
+  // so minecraft:lookat can lead turns with the head first.
+  try {
+    const yaw = (Math.atan2(-nx, nz) * 180) / Math.PI;
+    const cur = entity.getRotation().y;
+    const delta = ((yaw - cur + 540) % 360) - 180;
+    if (Math.abs(delta) > 8 && tick - lastRotateTick >= 4) {
+      lastRotateTick = tick;
+      entity.setRotation({ x: 0, y: cur + delta * 0.6 });
+    }
+  } catch {}
+
+  // Task 2: shared knockback helper (also clamps horizontal speed to 0.34).
+  applyKnockback(entity, nx, nz, speed, shouldJump ? 0.34 : 0);
+
+  // Issue 3: player-like footstep feedback while walking on the ground.
+  if (grounded && horiz > 0.3 && tick - lastStepSoundTick >= 12) {
+    lastStepSoundTick = tick;
+    try { entity.dimension.playSound("borya.step", entity.location, { volume: 0.5, pitch: 1.0 }); } catch {}
+  }
+}
+
+export function awardFightXp(borya, state, amount) {
+  if (!state.borya.fightUnlocked) return;
+  state.fight.xp += amount;
+  let leveled = false;
+  while (state.fight.level < FIGHT_XP_THRESHOLDS.length) {
+    const need = FIGHT_XP_THRESHOLDS[state.fight.level];
+    if (state.fight.xp < need) break;
+    state.fight.xp -= need;
+    state.fight.level += 1;
+    state.fight.points += 1;
+    leveled = true;
+  }
+  if (leveled) {
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, `Borya reached Combat Level ${state.fight.level}! (+1 Fight Skill Point in [K] Skills)`, {
+      cooldownKey: "fight_lvl_" + state.fight.level,
+      silent: true
+    });
+  }
+  saveState();
+}
+
+export function awardMineXp(borya, state, amount) {
+  if (!state.borya.mineUnlocked) return;
+  state.mine.xp += amount;
+  let leveled = false;
+  while (state.mine.level < MINE_XP_THRESHOLDS.length) {
+    const need = MINE_XP_THRESHOLDS[state.mine.level];
+    if (state.mine.xp < need) break;
+    state.mine.xp -= need;
+    state.mine.level += 1;
+    state.mine.points += 1;
+    leveled = true;
+  }
+  if (leveled) {
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, `Borya reached Mine Level ${state.mine.level}! (+1 Mine Skill Point in [K] Skills)`, {
+      cooldownKey: "mine_lvl_" + state.mine.level,
+      silent: true
+    });
+  }
+  saveState();
+}
+
+export function checkBoryaMilestones(borya, state) {
+  const pts = state.borya.playTicks;
+  const tActs = state.trustActions;
+
+  if (!state.trustReady && (pts >= 1200 || tActs >= 4)) {
+    state.trustReady = true;
+    sayText(borya, "Alright, I see you can handle yourself! Use your Guide Book whenever you want my help.", {
+      cooldownKey: "trust_ready"
+    });
+  }
+
+  if (!state.borya.fightUnlocked && (pts >= 1800 || tActs >= 8)) {
+    state.borya.fightUnlocked = true;
+    state.borya.points += 1;
+    playBoryaSound(borya, "borya.skills.riser");
+    sayText(borya, "Borya unlocked Combat! Open [K] Skills -> Fight to teach him swords and armor.", {
+      cooldownKey: "unlock_fight",
+      silent: true
+    });
+    syncBoryaBehavior(borya, state);
+  }
+
+  if (!state.borya.gatheringUnlocked && (pts >= 3600 || tActs >= 14)) {
+    state.borya.gatheringUnlocked = true;
+    state.borya.points += 1;
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, "Borya unlocked Gathering! He can now craft basic tools and iron gear on his own.", {
+      cooldownKey: "unlock_gathering",
+      silent: true
+    });
+  }
+
+  const expectedTools =
+    pts >= 18000 ? 5 :
+    pts >= 10800 ? 4 :
+    pts >= 5400 ? 3 :
+    pts >= 2400 ? 2 : 1;
+
+  if (expectedTools > state.borya.toolsTier) {
+    state.borya.toolsTier = expectedTools;
+    state.borya.points += 1;
+    const names = ["", "Wooden", "Stone & Gold", "Iron", "Diamond", "Netherite"];
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, `Borya's Tools milestone advanced to ${names[expectedTools]}!`, {
+      cooldownKey: "tools_tier_" + expectedTools,
+      silent: true
+    });
+  }
+}
+
+export function handleBoryaDroppedItems(borya, state, tick) {
+  if (!borya || !borya.isValid || state.fainted || state.sleeping) return;
+  let items = [];
+  try {
+    items = borya.dimension.getEntities({
+      type: "minecraft:item",
+      location: borya.location,
+      maxDistance: 3.0
+    });
+  } catch {
+    return;
+  }
+
+  const owner = getOwnerPlayer(state);
+  for (const ent of items) {
+    if (!ent.isValid) continue;
+    if (ent.hasTag("borya_rejected") || ent.hasTag("borya_gift_drop")) continue;
+    let stack;
+    try {
+      const itemComp = ent.getComponent(EntityComponentTypes.Item);
+      stack = itemComp?.itemStack;
+    } catch {}
+    if (!stack) continue;
+
+    if (stack.typeId === BOOK_ITEM_ID) {
+      try { ent.remove(); } catch {}
+      continue;
+    }
+
+    const res = addItemToBorya(borya, state, stack);
+    if (!res.accepted) {
+      if (res.bagFull) {
+        say(borya, "gift_full", { cooldownTicks: 120 });
+        ent.addTag("borya_rejected");
+        continue;
+      }
+      ent.addTag("borya_rejected");
+      if (owner && owner.isValid && owner.dimension.id === borya.dimension.id) {
+        const dx = owner.location.x - ent.location.x;
+        const dz = owner.location.z - ent.location.z;
+        const d = Math.max(0.5, Math.sqrt(dx * dx + dz * dz));
+        try {
+          applyKnockback(ent, dx, dz, 0.35, 0.25);
+        } catch {}
+      }
+      if (res.perm?.reasonKey) {
+        say(borya, res.perm.reasonKey, {
+          tag: res.perm.tag,
+          vars: res.perm.vars,
+          mad: false,
+          cooldownTicks: 80
+        });
+      } else if (res.perm?.langKey && LANG[res.perm.langKey]) {
+        sayText(borya, LANG[res.perm.langKey], { cooldownKey: res.perm.langKey });
+      }
+      continue;
+    }
+
+    const typeId = stack.typeId;
+    try { ent.remove(); } catch {}
+
+    if (FOOD_VALUES[typeId]) {
+      if (state.meatStolen) {
+        state.meatStolen = false;
+        state.meters.relationship = clampMeter(state.meters.relationship + 1.5);
+        sayText(borya, "Okay, okay... I forgive you for taking my meat. Thanks for sharing!", {
+          cooldownKey: "forgive_meat"
+        });
+      } else {
+        say(borya, "hunger_thanks", { cooldownTicks: 60 });
+      }
+      if (state.meters.hunger < 8.5) {
+        feedBoryaFromBag(borya, state);
+      }
+    } else if (res.perm.category === "pickaxe") {
+      say(borya, "gift_pickaxe_thanks", { cooldownTicks: 60 });
+    } else if (res.perm.category === "axe") {
+      say(borya, "gift_axe_thanks", { cooldownTicks: 60 });
+    } else if (res.perm.category === "sword" || res.perm.category === "armor" || res.perm.category === "bow" || res.perm.category === "shield") {
+      say(borya, "fight_gear_got", { cooldownTicks: 60 });
+    } else {
+      const reaction = giftReaction(typeId);
+      say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 80 });
+    }
+    state.meters.relationship = clampMeter(state.meters.relationship + 0.25);
+    saveState();
+  }
+}
+

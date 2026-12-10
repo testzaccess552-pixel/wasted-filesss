@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 1-250
+import { world, system, ItemStack, EntityComponentTypes, EquipmentSlot, BlockPermutation } from "@minecraft/server";
+import {
+  getState,
+  saveState,
+  BORYA_ENTITY_ID,
+  BORYA_TAG,
+  BOOK_ITEM_ID,
+  FIGHT_XP_THRESHOLDS,
+  MINE_XP_THRESHOLDS,
+  hasFightSkill,
+  hasMineSkill,
+  getPickaxeTierLimit,
+  clampMeter,
+  isAngry
+} from "./state.js";
+import { pickDialogue, LANG } from "./dialogue.js";
+import {
+  FOOD_VALUES,
+  LOG_ITEMS,
+  BUILDING_BLOCKS,
+  evaluateItemPermission,
+  addItemToBorya,
+  getBoryaContainer,
+  refreshBagSummary,
+  syncEquipmentVisual,
+  runAutonomousCrafting,
+  craftGoalAtTable,
+  addBagItem,
+  takeBagMatching,
+  formatItemName
+} from "./gear.js";
+import {
+  ACTION_COSTS,
+  BaritonePathFinder,
+  hasLineOfSight,
+  isStandable
+} from "./pathfinding.js";
+
+const DIMENSIONS = ["minecraft:overworld", "minecraft:nether", "minecraft:the_end"];
+
+export const ORE_BLOCKS = {
+  "minecraft:coal_ore": { name: "Coal", tier: 1, drop: "minecraft:coal" },
+  "minecraft:deepslate_coal_ore": { name: "Coal", tier: 1, drop: "minecraft:coal" },
+  "minecraft:copper_ore": { name: "Copper", tier: 2, drop: "minecraft:raw_copper" },
+  "minecraft:deepslate_copper_ore": { name: "Copper", tier: 2, drop: "minecraft:raw_copper" },
+  "minecraft:iron_ore": { name: "Iron", tier: 2, drop: "minecraft:raw_iron" },
+  "minecraft:deepslate_iron_ore": { name: "Iron", tier: 2, drop: "minecraft:raw_iron" },
+  "minecraft:gold_ore": { name: "Gold", tier: 3, drop: "minecraft:raw_gold" },
+  "minecraft:deepslate_gold_ore": { name: "Gold", tier: 3, drop: "minecraft:raw_gold" },
+  "minecraft:lapis_ore": { name: "Lapis Lazuli", tier: 2, drop: "minecraft:lapis_lazuli" },
+  "minecraft:deepslate_lapis_ore": { name: "Lapis Lazuli", tier: 2, drop: "minecraft:lapis_lazuli" },
+  "minecraft:redstone_ore": { name: "Redstone", tier: 3, drop: "minecraft:redstone" },
+  "minecraft:deepslate_redstone_ore": { name: "Redstone", tier: 3, drop: "minecraft:redstone" },
+  "minecraft:lit_redstone_ore": { name: "Redstone", tier: 3, drop: "minecraft:redstone" },
+  "minecraft:lit_deepslate_redstone_ore": { name: "Redstone", tier: 3, drop: "minecraft:redstone" },
+  "minecraft:diamond_ore": { name: "Diamond", tier: 3, drop: "minecraft:diamond" },
+  "minecraft:deepslate_diamond_ore": { name: "Diamond", tier: 3, drop: "minecraft:diamond" },
+  "minecraft:emerald_ore": { name: "Emerald", tier: 3, drop: "minecraft:emerald" },
+  "minecraft:deepslate_emerald_ore": { name: "Emerald", tier: 3, drop: "minecraft:emerald" }
+};
+
+const TIER_PICKAXE_NAMES = {
+  1: "Wooden Pickaxe",
+  2: "Stone Pickaxe",
+  3: "Iron Pickaxe",
+  4: "Diamond Pickaxe",
+  5: "Netherite Pickaxe"
+};
+
+export const PASSIVE_PREY = new Set([
+  "minecraft:cow",
+  "minecraft:pig",
+  "minecraft:sheep",
+  "minecraft:chicken",
+  "minecraft:rabbit"
+]);
+
+export const HOSTILE_MOBS = new Set([
+  "minecraft:zombie",
+  "minecraft:skeleton",
+  "minecraft:spider",
+  "minecraft:cave_spider",
+  "minecraft:creeper",
+  "minecraft:husk",
+  "minecraft:stray",
+  "minecraft:drowned",
+  "minecraft:pillager",
+  "minecraft:witch",
+  "minecraft:slime",
+  "minecraft:bogged"
+]);
+
+export const LOG_BLOCKS = new Set([...LOG_ITEMS]);
+
+// ---------------------------------------------------------------------------
+// Issue 7: block hardness + tool speed tables for progressive, tool-scaled mining
+// ---------------------------------------------------------------------------
+const BLOCK_HARDNESS = {
+  "minecraft:dirt": 0.5, "minecraft:grass_block": 0.6, "minecraft:sand": 0.5,
+  "minecraft:red_sand": 0.5, "minecraft:gravel": 0.6, "minecraft:clay": 0.6,
+  "minecraft:snow": 0.2, "minecraft:snow_layer": 0.1, "minecraft:netherrack": 0.4,
+  "minecraft:soul_sand": 0.5, "minecraft:soul_soil": 0.5, "minecraft:end_stone": 3.0,
+  "minecraft:stone": 1.5, "minecraft:cobblestone": 2.0, "minecraft:deepslate": 3.0,
+  "minecraft:cobbled_deepslate": 3.5, "minecraft:andesite": 1.5, "minecraft:diorite": 1.5,
+  "minecraft:granite": 1.5, "minecraft:tuff": 1.5, "minecraft:calcite": 0.75,
+  "minecraft:basalt": 1.25, "minecraft:blackstone": 1.5, "minecraft:obsidian": 50.0,
+  "minecraft:coal_ore": 3.0, "minecraft:deepslate_coal_ore": 4.5,
+  "minecraft:copper_ore": 3.0, "minecraft:deepslate_copper_ore": 4.5,
+  "minecraft:iron_ore": 3.0, "minecraft:deepslate_iron_ore": 4.5,
+  "minecraft:gold_ore": 3.0, "minecraft:deepslate_gold_ore": 4.5,
+  "minecraft:lapis_ore": 3.0, "minecraft:deepslate_lapis_ore": 4.5,
+  "minecraft:redstone_ore": 3.0, "minecraft:deepslate_redstone_ore": 4.5,
+  "minecraft:diamond_ore": 3.0, "minecraft:deepslate_diamond_ore": 4.5,
+  "minecraft:emerald_ore": 3.0, "minecraft:deepslate_emerald_ore": 4.5
+};
+const TOOL_SPEED_MATERIALS = [
+  ["netherite_", 9.0], ["diamond_", 8.0], ["golden_", 12.0],
+  ["iron_", 6.0], ["stone_", 4.0], ["wooden_", 2.0]
+];
+
+function getToolSpeedMultiplier(itemId) {
+  if (!itemId) return 1.0;
+  for (const [prefix, speed] of TOOL_SPEED_MATERIALS) {
+    if (itemId.includes(prefix)) return speed;
+  }
+  return 1.0;
+}
+
+function getMiningHardness(typeId) {
+  if (!typeId) return 1.5;
+  if (BLOCK_HARDNESS[typeId] !== undefined) return BLOCK_HARDNESS[typeId];
+  if (typeId.includes("_log") || typeId.includes("_wood")) return 2.0;
+  if (typeId.includes("_ore")) return 3.0;
+  if (typeId.includes("deepslate")) return 3.0;
+  if (typeId.includes("stone") || typeId.includes("_planks")) return 1.5;
+  return 1.5;
+}
+
+function deductToolDurability(borya, state) {
+  const id = state.gear.mainhand;
+  if (!id) return;
+  try {
+    const container = getBoryaContainer(borya);
+    if (!container) return;
+    for (let i = 0; i < container.size; i++) {
+      const it = container.getItem(i);
+      if (!it || it.typeId !== id) continue;
+      const dur = it.getComponent("minecraft:durability");
+      if (dur) {
+        const damage = (dur.damage || 0) + 1;
+        if (damage >= dur.maxDurability) {
+          container.setItem(i, undefined);
+          state.gear.mainhand = null;
+          try { borya.setProperty("borya:holding", false); } catch {}
+        } else {
+          dur.damage = damage;
+          container.setItem(i, it);
+        }
+      }
+      break;
+    }
+  } catch {}
+}
+
+// Java reference (WalkerEntity.applySpeed / ticksPerBlock):
+//   ticksPerBlock(a) = 1 / (2.158 * a * a)
+//   run  a = 0.3606 -> 3.5638 ticks/block -> 0.28060 blocks/tick (5.612 b/s)
+//   walk a = 0.3163 -> 4.6319 ticks/block -> 0.21591 blocks/tick (4.318 b/s)
+// Borya therefore moves exactly like a player in the Java version.
+const SCRIPT_WALK_SPEED = 0.21591;
+const SCRIPT_SPRINT_SPEED = 0.2806;
+const SCRIPT_COMMAND_SPEED = 0.21591;
+
+const VALUABLE_GIFT_TAGS = {
+  "minecraft:enchanted_golden_apple": "Ð·Ð°Ñ‡Ð°Ñ€Ð¾Ð²Ð°Ð½Ð½Ð¾Ðµ ÑÐ±Ð»Ð¾ÐºÐ¾",
+  "minecraft:totem_of_undying": "Ñ‚Ð¾Ñ‚ÐµÐ¼",
+  "minecraft:netherite_ingot": "Ð½ÐµÐ·ÐµÑ€Ð¸Ñ‚",
+  "minecraft:ancient_debris": "Ð½ÐµÐ·ÐµÑ€Ð¸Ñ‚",
+  "minecraft:diamond": "Ð°Ð»Ð¼Ð°Ð·",
+  "minecraft:emerald": "Ð¸Ð·ÑƒÐ¼Ñ€ÑƒÐ´",
+  "minecraft:elytra": "ÑÐ»Ð¸Ñ‚Ñ€Ñ‹"
+};
+
+const BREAKABLE_NATURAL = new Set([
+  "minecraft:dirt", "minecraft:grass_block", "minecraft:podzol", "minecraft:mycelium",
+  "minecraft:sand", "minecraft:red_sand", "minecraft:gravel", "minecraft:clay",
+  "minecraft:snow", "minecraft:snow_layer", "minecraft:netherrack",
+  "minecraft:soul_sand", "minecraft:soul_soil", "minecraft:end_stone",
+  "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff",
+  "minecraft:calcite", "minecraft:basalt", "minecraft:blackstone", "minecraft:magma"
+]);
+
+const PILLAR_FALLBACK = [
+  "minecraft:cobblestone", "minecraft:dirt", "minecraft:cobbled_deepslate",
+  "minecraft:oak_planks", "minecraft:spruce_planks", "minecraft:birch_planks",
+  "minecraft:stone", "minecraft:netherrack"
+];
+
+let weatherState = "Clear";
+let lastModeKey = "";
+let lastSprintFlag = false;
+let lastPaceKey = "";
+let lastCombatKey = "";
+let detourSign = 1;
+let detourUntilTick = 0;
+let lastBridgeTick = -9999;
+let lastStepSoundTick = -9999;
+let lastSprintHopTick = -9999;
+let lastRotateTick = -9999;
+let manualMoveMode = false;
+
+const stuckTracker = {
+  x: 0, y: 0, z: 0,
+  count: 0,
+  lastBreakTick: -9999,
+  lastPillarTick: -9999,
+  initialized: false
+};
+
+export function setCachedWeather(w) {
+  weatherState = w;
+}
+
+export function isRaining(dim) {
+  try {
+    if (dim?.id === "minecraft:overworld" && typeof dim.getWeather === "function") {
+      const w = dim.getWeather();
+      return w === "Rain" || w === "Thunder";
+    }
+  } catch {}
+  return weatherState === "Rain" || weatherState === "Thunder";
+}
+
+export function distSq(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const dz = a.z - b.z;
+  return dx * dx + dy * dy + dz * dz;
+}
+
+export function dist(a, b) {
+  return Math.sqrt(distSq(a, b));
+}
+
+export function findBoryaEntity(state) {
+  if (state.leftForever) return null;
+  if (state.entityId) {
+    try {
+      const byId = world.getEntity(state.entityId);
+      if (byId && byId.isValid && byId.typeId === BORYA_ENTITY_ID) {

@@ -1,0 +1,156 @@
+# BehaviorPack/scripts/pathfinding.js lines 251-405
+        this.result = this.reconstruct(current);
+        return this.result;
+      }
+
+      for (const edge of this.neighbors(current)) {
+        const nk = key3(edge.node.x, edge.node.y, edge.node.z);
+        if (this.closed.has(nk)) continue;
+        const tentative = current.g + edge.cost;
+        const existing = this.nodes.get(nk);
+        if (existing && tentative >= existing.g) continue;
+        const node = edge.node;
+        node.g = tentative;
+        node.f = tentative + this.heuristic(node);
+        this.nodes.set(nk, node);
+        heapPush(this.open, node);
+      }
+    }
+    if (this.open.length === 0) this.exhausted = true;
+    return null;
+  }
+
+  reconstruct(node) {
+    const path = [];
+    let cur = node;
+    while (cur) {
+      path.push({ x: cur.x, y: cur.y, z: cur.z });
+      cur = cur.parent;
+    }
+    path.reverse();
+    return path;
+  }
+
+  neighbors(node) {
+    const dim = this.dim;
+    const out = [];
+    const ctx = this.context;
+
+    const walkCostFor = (x, y, z) => {
+      const ground = safeGetBlock(dim, x, y - 1, z);
+      const feet = safeGetBlock(dim, x, y, z);
+      let cost = ACTION_COSTS.WALK_ONE_BLOCK_COST;
+      if (feet && feet.isLiquid) cost = ACTION_COSTS.WALK_ONE_IN_WATER_COST;
+      if (ground) {
+        if (ground.typeId === "minecraft:soul_sand") cost += SOUL_SAND_EXTRA_COST;
+        if (ground.typeId === "minecraft:magma_block") cost += MAGMA_EXTRA_COST;
+      }
+      return cost;
+    };
+
+    const push = (x, y, z, cost) => {
+      if (!isStandable(dim, x, y, z)) return;
+      const n = this.makeNode(x, y, z, node);
+      out.push({ node: n, cost });
+    };
+
+    const cx = node.x;
+    const cy = node.y;
+    const cz = node.z;
+
+    // Cardinal walk
+    const cardinals = [
+      [1, 0], [-1, 0], [0, 1], [0, -1]
+    ];
+    for (const [dx, dz] of cardinals) {
+      const nx = cx + dx;
+      const nz = cz + dz;
+      // 1) plain walk on the same level
+      push(nx, cy, nz, walkCostFor(nx, cy, nz));
+      // 2) step up one block (Baritone MovementAscend)
+      if (isStandable(dim, nx, cy + 1, nz)) {
+        out.push({
+          node: this.makeNode(nx, cy + 1, nz, node),
+          cost: Math.max(JUMP_ONE_BLOCK_COST, ACTION_COSTS.WALK_ONE_BLOCK_COST) + walkCostFor(nx, cy + 1, nz)
+        });
+      }
+      // 3) drop down (Baritone MovementFall / MovementDescend)
+      for (let drop = 1; drop <= MAX_SAFE_FALL; drop++) {
+        const ny = cy - drop;
+        if (!isStandable(dim, nx, ny, nz)) break;
+        out.push({
+          node: this.makeNode(nx, ny, nz, node),
+          cost: ACTION_COSTS.WALK_OFF_BLOCK_COST + distanceToTicks(drop) + ACTION_COSTS.CENTER_AFTER_FALL_COST
+        });
+        break;
+      }
+    }
+
+    // Diagonal walk (Baritone MovementDiagonal) — both orthogonal cells must be free.
+    const diagonals = [
+      [1, 1], [1, -1], [-1, 1], [-1, -1]
+    ];
+    for (const [dx, dz] of diagonals) {
+      const nx = cx + dx;
+      const nz = cz + dz;
+      if (!isStandable(dim, nx, cy, nz)) continue;
+      if (!isStandable(dim, cx + dx, cy, cz) && !isStandable(dim, cx, cy, cz + dz)) continue;
+      out.push({
+        node: this.makeNode(nx, cy, nz, node),
+        cost: walkCostFor(nx, cy, nz) * Math.SQRT2
+      });
+    }
+
+    // 1-2 block gap jump (Baritone MovementParkour)
+    if (ctx.allowParkour !== false) {
+      for (const [dx, dz] of cardinals) {
+        for (let gap = 1; gap <= 2; gap++) {
+          const nx = cx + dx * (gap + 1);
+          const nz = cz + dz * (gap + 1);
+          if (!isStandable(dim, nx, cy, nz)) continue;
+          // Run-up must be clear and the landing needs head room.
+          if (!isStandable(dim, cx + dx * gap, cy, cz + dz * gap)) {
+            // gap cell may be a hole; that is fine as long as the landing is solid.
+          }
+          out.push({
+            node: this.makeNode(nx, cy, nz, node),
+            cost: ACTION_COSTS.SPRINT_ONE_BLOCK_COST * (gap + 1)
+          });
+          break;
+        }
+      }
+    }
+
+    // Pillar up (only when the caller allows placing blocks).
+    if (typeof ctx.canPlace === "function") {
+      for (const [dx, dz] of cardinals) {
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (isStandable(dim, nx, cy + 1, nz)) continue;
+        if (!ctx.canPlace({ x: nx, y: cy, z: nz })) continue;
+        if (!isStandable(dim, nx, cy + 2, nz)) continue;
+        out.push({
+          node: this.makeNode(nx, cy + 2, nz, node),
+          cost: ACTION_COSTS.LADDER_UP_ONE_COST + ACTION_COSTS.SNEAK_ONE_BLOCK_COST
+        });
+      }
+    }
+
+    return out;
+  }
+}
+
+/**
+ * Convenience wrapper: run a budgeted search and return a path or null.
+ */
+export function findPath(dim, start, goalTest, context = {}, budget = 900) {
+  const finder = new BaritonePathFinder(dim, start, goalTest, context);
+  let path = null;
+  let guard = 0;
+  while (!path && guard < 8) {
+    path = finder.step(budget);
+    guard += 1;
+    if (finder.exhausted) break;
+  }
+  return path;
+}

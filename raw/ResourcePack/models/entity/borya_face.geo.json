@@ -1,0 +1,136 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.borya_face",
+        "texture_width": 256,
+        "texture_height": 256,
+        "visible_bounds_width": 1.6,
+        "visible_bounds_height": 2.4,
+        "visible_bounds_offset": [0.0, 1.0, 0.0]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [0.0, 0.0, 0.0]
+        },
+        {
+          "name": "waist",
+          "parent": "root",
+          "pivot": [0.0, 12.0, 0.0]
+        },
+        {
+          "name": "body",
+          "parent": "waist",
+          "pivot": [0.0, 24.0, 0.0]
+        },
+        {
+          "name": "head",
+          "parent": "body",
+          "pivot": [0.0, 24.0, 0.0]
+        },
+        {
+          "name": "eye_whites",
+          "parent": "head",
+          "pivot": [0.0, 27.5, -4.5],
+          "cubes": [
+            { "origin": [-2.5, 26.0, -4.02], "size": [1.5, 2.0, 0.04], "uv": [200, 20] },
+            { "origin": [1.0, 26.0, -4.02], "size": [1.5, 2.0, 0.04], "uv": [200, 20] }
+          ]
+        },
+        {
+          "name": "pupil_left",
+          "parent": "head",
+          "pivot": [-1.75, 27.0, -4.04],
+          "cubes": [
+            { "origin": [-2.0, 26.75, -4.04], "size": [0.5, 0.5, 0.04], "uv": [180, 4] }
+          ]
+        },
+        {
+          "name": "pupil_right",
+          "parent": "head",
+          "pivot": [1.75, 27.0, -4.04],
+          "cubes": [
+            { "origin": [1.5, 26.75, -4.04], "size": [0.5, 0.5, 0.04], "uv": [180, 4] }
+          ]
+        },
+        {
+          "name": "eyelid_left",
+          "parent": "head",
+          "pivot": [-1.75, 28.0, -4.06],
+          "cubes": [
+            { "origin": [-2.55, 26.0, -4.06], "size": [1.6, 2.1, 0.04], "uv": [180, 4] }
+          ]
+        },
+        {
+          "name": "eyelid_right",
+          "parent": "head",
+          "pivot": [1.75, 28.0, -4.06],
+          "cubes": [
+            { "origin": [0.95, 26.0, -4.06], "size": [1.6, 2.1, 0.04], "uv": [180, 4] }
+          ]
+        },
+        {
+          "name": "eyebrow_left",
+          "parent": "head",
+          "pivot": [-1.75, 28.6, -4.08],
+          "cubes": [
+            { "origin": [-2.6, 28.45, -4.08], "size": [1.7, 0.35, 0.04], "uv": [180, 4] }
+          ]
+        },
+        {
+          "name": "eyebrow_right",
+          "parent": "head",
+          "pivot": [1.75, 28.6, -4.08],
+          "cubes": [
+            { "origin": [0.9, 28.45, -4.08], "size": [1.7, 0.35, 0.04], "uv": [180, 4] }
+          ]
+        }
+      ]
+    },
+    {
+      "description": {
+        "identifier": "geometry.borya_vein",
+        "texture_width": 16,
+        "texture_height": 16,
+        "visible_bounds_width": 1.6,
+        "visible_bounds_height": 2.4,
+        "visible_bounds_offset": [0.0, 1.0, 0.0]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [0.0, 0.0, 0.0]
+        },
+        {
+          "name": "waist",
+          "parent": "root",
+          "pivot": [0.0, 12.0, 0.0]
+        },
+        {
+          "name": "body",
+          "parent": "waist",
+          "pivot": [0.0, 24.0, 0.0]
+        },
+        {
+          "name": "head",
+          "parent": "body",
+          "pivot": [0.0, 24.0, 0.0]
+        },
+        {
+          "name": "anger_emblem",
+          "parent": "head",
+          "pivot": [0.0, 24.0, 0.0],
+          "cubes": [
+            {
+              "origin": [1.2, 29.0, -4.10],
+              "size": [2.2, 2.2, 0.04],
+              "uv": [0, 0]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

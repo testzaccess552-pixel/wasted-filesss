@@ -1,0 +1,139 @@
+# BehaviorPack/scripts/gear.js lines 751-888
+  };
+
+  const craftSelfSword = () => {
+    const c = counts();
+    if (c.iron >= 2 && c.sticks >= 1 && getSwordTierLimit(state) >= 3 && takeIron(2) && takeSticks(1)) {
+      addBagItem(borya, container, "minecraft:iron_sword", 1);
+      sayFn("iron_made", { vars: { item: "Iron Sword" }, cooldownTicks: 240 });
+      return true;
+    }
+    if (c.cobble >= 2 && c.sticks >= 1 && getSwordTierLimit(state) >= 2 && takeCobble(2) && takeSticks(1)) {
+      addBagItem(borya, container, "minecraft:stone_sword", 1);
+      sayFn("stone_made", { vars: { item: "Stone Sword" }, cooldownTicks: 240 });
+      return true;
+    }
+    if (c.planks >= 2 && c.sticks >= 1 && getSwordTierLimit(state) >= 1 && takePlanks(2) && takeSticks(1)) {
+      addBagItem(borya, container, "minecraft:wooden_sword", 1);
+      sayFn("tools_made", { vars: { item: "Wooden Sword" }, cooldownTicks: 240 });
+      return true;
+    }
+    return false;
+  };
+
+  const craftSelfAxe = () => {
+    const c = counts();
+    if (c.iron >= 3 && c.sticks >= 2 && getToolTierLimit(state) >= 3 && takeIron(3) && takeSticks(2)) {
+      addBagItem(borya, container, "minecraft:iron_axe", 1);
+      sayFn("iron_made", { vars: { item: "Iron Axe" }, cooldownTicks: 240 });
+      return true;
+    }
+    if (c.cobble >= 3 && c.sticks >= 2 && getToolTierLimit(state) >= 2 && takeCobble(3) && takeSticks(2)) {
+      addBagItem(borya, container, "minecraft:stone_axe", 1);
+      sayFn("stone_made", { vars: { item: "Stone Axe" }, cooldownTicks: 240 });
+      return true;
+    }
+    if (c.planks >= 3 && c.sticks >= 2 && getToolTierLimit(state) >= 1 && takePlanks(3) && takeSticks(2)) {
+      addBagItem(borya, container, "minecraft:wooden_axe", 1);
+      sayFn("tools_made", { vars: { item: "Wooden Axe" }, cooldownTicks: 240 });
+      return true;
+    }
+    return false;
+  };
+
+  const craftSelfArmor = () => {
+    if (state.gear.chest) return false;
+    const c = counts();
+    if (c.iron >= 8 && getArmorTierLimit(state) >= 2 && takeIron(8)) {
+      state.gear.chest = "minecraft:iron_chestplate";
+      syncEquipmentVisual(borya, state);
+      sayFn("iron_made", { vars: { item: "Iron Chestplate" }, cooldownTicks: 240 });
+      return true;
+    }
+    return false;
+  };
+
+  const craftGiftForPlayer = () => {
+    if (!owner || !owner.isValid) return false;
+    if (now - lastGift < 1800) return false;
+    const gx = owner.location.x - borya.location.x;
+    const gz = owner.location.z - borya.location.z;
+    if (owner.dimension.id !== borya.dimension.id || gx * gx + gz * gz > 256) return false;
+    const c = counts();
+    let itemId = null;
+    let itemName = null;
+    if (c.cobble >= 3 && c.sticks >= 2 && takeCobble(3) && takeSticks(2)) {
+      itemId = "minecraft:stone_pickaxe";
+      itemName = "Stone Pickaxe";
+    } else if (c.planks >= 3 && c.sticks >= 2 && takePlanks(3) && takeSticks(2)) {
+      itemId = "minecraft:wooden_pickaxe";
+      itemName = "Wooden Pickaxe";
+    }
+    if (!itemId) return false;
+    giveItemToOwner(owner, itemId, 1);
+    state.lastCraftGiftTick = now;
+    lastGift = now;
+    sayFn("craft_gift_player", { vars: { item: itemName }, cooldownTicks: 400 });
+    return true;
+  };
+
+  let actions = 0;
+  while (actions < 5) {
+    const c = counts();
+
+    // 1. Logs -> planks
+    if (c.logs > 0 && c.planks < 12) {
+      const log = firstBagItem(container, it => LOG_ITEMS.has(it.typeId));
+      if (log) {
+        const logId = log.typeId;
+        if (takeBagMatching(container, it => it.typeId === logId, 1)) {
+          addBagItem(borya, container, PLANKS_BY_LOG[logId] || "minecraft:oak_planks", 4);
+          sayFn("craft_planks", { cooldownTicks: 240 });
+          actions += 1;
+          continue;
+        }
+      }
+    }
+
+    // 2. Planks -> sticks (keep enough planks for the table and tool heads)
+    if (c.sticks < 2 && c.planks >= 5) {
+      if (takePlanks(2)) {
+        addBagItem(borya, container, "minecraft:stick", 4);
+        sayFn("craft_sticks", { cooldownTicks: 240 });
+        actions += 1;
+        continue;
+      }
+    }
+    break;
+  }
+
+  const goal = chooseCraftGoal(borya, state);
+  if (!goal) {
+    if (actions > 0) {
+      refreshBagSummary(borya, state);
+      saveState();
+    }
+    return actions > 0;
+  }
+
+  if (!ensureCraftingTableItem(borya, state, sayFn)) {
+    if (actions > 0) {
+      refreshBagSummary(borya, state);
+      saveState();
+    }
+    return actions > 0;
+  }
+
+  state.activeOrder = {
+    type: "craft_item",
+    itemId: goal.itemId,
+    source: goal.source,
+    stage: "place",
+    startedTick: system.currentTick,
+    tablePos: null,
+    actionTick: 0
+  };
+  state.task = "craft_item";
+  saveState();
+  return true;
+}

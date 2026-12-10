@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 1001-1250
+  };
+  if (!consumeItemFn(typeId, true)) return placementFail("no-item", typeId);
+
+  const cardinal = boryaCardinal(borya);
+  const fd = cardinal === "north" ? 2 : cardinal === "south" ? 3 : cardinal === "west" ? 4 : 5;
+  const attempts = [
+    { "minecraft:cardinal_direction": cardinal },
+    { "facing_direction": fd },
+    {}
+  ];
+  let permutation = null;
+  for (const states of attempts) {
+    try {
+      permutation = BlockPermutation.resolve(typeId, states);
+      if (permutation) break;
+    } catch { permutation = null; }
+  }
+  if (!permutation) return placementFail("no-permutation", typeId);
+
+  // Simulated-player placement: look, hold, swing.
+  try { borya.lookAt(center); } catch {}
+  showHeldItem(borya, typeId);
+  flashAction(borya, 2, SWING_INTERVAL + 1);
+
+  let placed = false;
+  try {
+    if (typeof target.setPermutation === "function") {
+      target.setPermutation(permutation);
+      placed = true;
+    }
+  } catch { placed = false; }
+  if (!placed) {
+    try { dim.setBlockType(cell, typeId); placed = true; } catch { return placementFail("set-failed", typeId); }
+  }
+
+  let after;
+  try { after = dim.getBlock(cell); } catch { after = undefined; }
+  if (!after || after.typeId !== typeId || (mustBeSolid && !after.isSolid)) {
+    try { dim.setBlockType(cell, "minecraft:air"); } catch {}
+    badPlacementTypes.add(typeId);
+    return placementFail("post-check", typeId);
+  }
+
+  if (!consumeItemFn(typeId, false)) {
+    try { dim.setBlockType(cell, "minecraft:air"); } catch {}
+    return placementFail("consume-failed", typeId);
+  }
+
+  try { dim.playSound("dig.stone", center, { volume: 0.7, pitch: 1.1 }); } catch {}
+  playSwingFeedback(borya, cell, "random.wood_click", 1.0);
+  saveState();
+  lastPlacementReason = "ok";
+  return true;
+}
+
+// Backwards-compatible wrapper used by the existing order code.
+function placeBlockFromBag(borya, state, pos, typeId, mustBeSolid = true) {
+  return placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid, true);
+}
+
+/**
+ * Issue 6: bridge placement for chasms. No support requirement (the void has
+ * none), everything else goes through the shared pipeline.
+ */
+function placeBridgeAt(borya, pos, typeId) {
+  return placeBlockAsBorya(borya, getState(), pos, typeId, true, false);
+}
+
+function setActionProperty(borya, value) {
+  try { borya.setProperty("borya:action", value); } catch {}
+}
+
+function flashAction(borya, value, ticks = 18) {
+  const token = (actionTokens.get(borya.id) || 0) + 1;
+  actionTokens.set(borya.id, token);
+  setActionProperty(borya, value);
+  system.runTimeout(() => {
+    if (actionTokens.get(borya.id) !== token) return;
+    try {
+      if (borya && borya.isValid) setActionProperty(borya, 0);
+    } catch {}
+  }, ticks);
+}
+
+/**
+ * Part 2 #1: fire the short player-like swing directly instead of waiting on
+ * variable.attack_time, which never fires for custom mobs (no click input).
+ */
+export function triggerActionSwing(borya) {
+  if (!borya || !borya.isValid) return;
+  try {
+    if (typeof borya.playAnimation === "function") {
+      borya.playAnimation("animation.borya.action_swing");
+    }
+  } catch {}
+}
+
+function showHeldItem(borya, itemId) {
+  if (!itemId) return;
+  let equipped = false;
+  try {
+    const equippable = borya.getComponent(EntityComponentTypes.Equippable);
+    if (equippable) equipped = equippable.setEquipment(EquipmentSlot.Mainhand, new ItemStack(itemId, 1));
+  } catch {}
+  if (!equipped) {
+    try { borya.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId} 1`); } catch {}
+  }
+  // Client-side holding pose.
+  try { borya.setProperty("borya:holding", true); } catch {}
+}
+
+/**
+ * Builds a visible step beside Borya toward an out-of-reach target. Never
+ * teleports or levitates him; he must walk/jump onto the placed block.
+ */
+function tryBuildReachStep(borya, state, targetPos, tick) {
+  if (state.fainted || state.sleeping) return false;
+  if (tick - stuckTracker.lastPillarTick < 12) return false;
+
+  const loc = borya.location;
+  const dim = borya.dimension;
+  const bx = Math.floor(loc.x);
+  const by = Math.floor(loc.y + 0.05);
+  const bz = Math.floor(loc.z);
+  if (targetPos.y < by - 0.5) return false;
+
+  const dx = targetPos.x - loc.x;
+  const dz = targetPos.z - loc.z;
+  const len = Math.sqrt(dx * dx + dz * dz) || 1;
+  const dirs = [];
+  if (len > 0.3) {
+    dirs.push([Math.round(dx / len), 0], [0, Math.round(dz / len)]);
+  }
+  dirs.push([1, 0], [-1, 0], [0, 1], [0, -1]);
+
+  for (const [sx, sz] of dirs) {
+    if (sx === 0 && sz === 0) continue;
+    const cx = bx + sx;
+    const cz = bz + sz;
+    if (cx === bx && cz === bz) continue;
+
+    const lower = getBlockSafe(dim, { x: cx, y: by, z: cz });
+    const upper = getBlockSafe(dim, { x: cx, y: by + 1, z: cz });
+    const support = getBlockSafe(dim, { x: cx, y: by - 1, z: cz });
+    if (!isReplaceableBlock(lower) || !isReplaceableBlock(upper)) continue;
+    if (!support || !support.isSolid) continue;
+
+    const material = findPlaceableStack(borya);
+    if (!material) return false;
+
+    showHeldItem(borya, material.id);
+    if (!placeBlockFromBag(borya, state, { x: cx, y: by, z: cz }, material.id, true)) continue;
+
+    const step = { x: cx + 0.5, y: by + 1, z: cz + 0.5 };
+    stuckTracker.lastPillarTick = tick;
+    if (state.activeOrder) state.activeOrder.pillarUses = (state.activeOrder.pillarUses || 0) + 1;
+    flashAction(borya, 2, 18);
+    try { dim.playSound("dig.stone", step, { volume: 0.7, pitch: 1.1 }); } catch {}
+    say(borya, "reach_step", { cooldownTicks: 240 });
+    steerToward(borya, step, SCRIPT_COMMAND_SPEED);
+    return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: Baritone-inspired navigation service (A* + hazard penalties)
+// ---------------------------------------------------------------------------
+const pathState = {
+  targetKey: null,
+  path: null,
+  index: 0,
+  finder: null
+};
+
+function clearPath() {
+  pathState.targetKey = null;
+  pathState.path = null;
+  pathState.index = 0;
+  pathState.finder = null;
+}
+
+/**
+ * Part 2 #5: evaluate the A* search inside system.runJob so it is capped at
+ * 50-80 node expansions per tick instead of stalling the 50 ms server tick.
+ * Falls back to a synchronous budgeted step when runJob is unavailable.
+ */
+function stepFinderInJob(finder, budget = 64, maxExpansions = 320) {
+  let expansions = 0;
+  const job = function* () {
+    while (expansions < maxExpansions && !finder.exhausted) {
+      const path = finder.step(budget);
+      expansions += budget;
+      if (path) return path;
+      yield;
+    }
+    return null;
+  };
+  try {
+    if (typeof system.runJob === "function") {
+      system.runJob(job());
+      return null;
+    }
+  } catch {}
+  let path = null;
+  let guard = 0;
+  while (!path && guard < 5 && !finder.exhausted) {
+    path = finder.step(budget);
+    guard += 1;
+  }
+  return path;
+}
+
+function posKey(pos) {
+  return `${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`;
+}
+
+/**
+ * Walks Borya to a position where he can physically touch `targetPos`.
+ * Uses straight steering when the target is visible and the A* service when
+ * something is in the way. Returns true when the target is within reach.
+ */
+export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
+  if (!borya || !borya.isValid || !targetPos) return false;
+  const dim = borya.dimension;
+  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  const d = dist(borya.location, center);
+  if (d <= REACH_HARD) {
+    clearPath();
+    return true;
+  }
+
+  // Fast path: the target is visible, so walk straight at it.
+  if (hasLineOfSight(dim, borya.location, center)) {
+    clearPath();
+    trackStuck(borya, state, tick, center);
+    steerToward(borya, center, speed);
+    return false;
+  }
+
+  const key = posKey(targetPos);
+  if (pathState.targetKey !== key || !pathState.path) {
+    pathState.targetKey = key;
+    pathState.path = null;
+    pathState.index = 0;
+    pathState.finder = new BaritonePathFinder(
+      dim,
+      borya.location,
+      (node) => {
+        const c = { x: node.x + 0.5, y: node.y + 0.5, z: node.z + 0.5 };

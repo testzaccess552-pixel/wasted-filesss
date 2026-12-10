@@ -1,0 +1,38 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.borya.player_motion": {
+      "loop": true,
+      "bones": {
+        "rightLeg": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17) * 57.3 * math.clamp(math.max(query.modified_move_speed, query.ground_speed) * 2.5, 0.0, 1.0)",
+            0,
+            0
+          ]
+        },
+        "leftLeg": {
+          "rotation": [
+            "-math.cos(query.modified_distance_moved * 38.17) * 57.3 * math.clamp(math.max(query.modified_move_speed, query.ground_speed) * 2.5, 0.0, 1.0)",
+            0,
+            0
+          ]
+        },
+        "rightArm": {
+          "rotation": [
+            "-math.cos(query.modified_distance_moved * 38.17) * 42.0 * math.clamp(math.max(query.modified_move_speed, query.ground_speed) * 2.5, 0.0, 1.0) + math.sin(query.life_time * 76.776) * 2.865",
+            0,
+            "math.cos(query.life_time * 103.2) * 2.865 + 2.865"
+          ]
+        },
+        "leftArm": {
+          "rotation": [
+            "math.cos(query.modified_distance_moved * 38.17) * 42.0 * math.clamp(math.max(query.modified_move_speed, query.ground_speed) * 2.5, 0.0, 1.0) - math.sin(query.life_time * 76.776) * 2.865",
+            0,
+            "-(math.cos(query.life_time * 103.2) * 2.865 + 2.865)"
+          ]
+        }
+      }
+    }
+  }
+}

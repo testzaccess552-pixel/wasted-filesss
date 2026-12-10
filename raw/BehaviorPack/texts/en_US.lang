@@ -1,0 +1,17 @@
+pack.name=BoryaEN BP
+pack.description=Borya Russian mod , Imported into english and modified into bedrock
+entity.borya:borya.name=Borya
+item.spawn_egg.entity.borya:borya.name=Spawn Borya
+item.borya:companion_book=Borya's Guide & Controls
+item.borya:companion_book.name=Borya's Guide & Controls
+mcfriend.subtitle.calm=Borya meows
+mcfriend.subtitle.mad=Borya grumbles
+key.mcfriend.toggle_eyes=Show vision filters
+key.mcfriend.toggle_paths=Show paths
+key.mcfriend.toggle_route=Route tiles
+key.mcfriend.toggle_placed=Player-placed blocks (home)
+key.mcfriend.skills=Borya's skills
+key.mcfriend.check=Check: set up the situation
+key.mcfriend.mark=Mark something odd
+key.mcfriend.wheel=Borya's choice wheel
+key.mcfriend.borya_window=Borya's window

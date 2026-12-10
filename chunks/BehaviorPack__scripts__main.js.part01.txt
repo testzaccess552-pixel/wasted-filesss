@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/main.js lines 1-250
+import {
+  world,
+  system,
+  ItemStack,
+  EntityComponentTypes,
+  ItemLockMode,
+  CommandPermissionLevel,
+  CustomCommandStatus
+} from "@minecraft/server";
+import {
+  getState,
+  saveState,
+  PLAYER_BOOK_KEY,
+  BORYA_ENTITY_ID,
+  BOOK_ITEM_ID,
+  hasFightSkill,
+  hasMineSkill,
+  clampMeter,
+  isAngry
+} from "./state.js";
+import { LANG } from "./dialogue.js";
+import {
+  FOOD_VALUES,
+  getBoryaContainer,
+  getBoryaArmorDefense,
+  getBoryaAttackBonus
+} from "./gear.js";
+import {
+  ORE_BLOCKS,
+  LOG_BLOCKS,
+  HOSTILE_MOBS,
+  PASSIVE_PREY,
+  findBoryaEntity,
+  ensureBoryaSpawned,
+  say,
+  sayText,
+  playBoryaSound,
+  syncBoryaBehavior,
+  awardFightXp,
+  awardMineXp,
+  tickBoryaFast,
+  tickBoryaMove,
+  tickBoryaSlow,
+  recoverBorya,
+  setCachedWeather,
+  applyKnockback,
+  dist
+} from "./ai.js";
+import {
+  openCompanionHub,
+  openActionWheel,
+  openBoryaWindow,
+  openSkillsMenu,
+  openChatMenu,
+  openActionMenu
+} from "./ui.js";
+
+function lockCompanionBook(stack) {
+  try { stack.keepOnDeath = true; } catch {}
+  try {
+    if (ItemLockMode && ItemLockMode.inventory !== undefined) {
+      stack.lockMode = ItemLockMode.inventory;
+    }
+  } catch {}
+  return stack;
+}
+
+function addCompanionBookToInventory(player) {
+  try {
+    const inv = player.getComponent(EntityComponentTypes.Inventory)?.container;
+    if (!inv) return false;
+    const leftover = inv.addItem(lockCompanionBook(new ItemStack(BOOK_ITEM_ID, 1)));
+    return !leftover;
+  } catch {
+    return false;
+  }
+}
+
+function enforceCompanionBook(player) {
+  if (!player || !player.isValid) return;
+  let found = false;
+  try {
+    const inv = player.getComponent(EntityComponentTypes.Inventory)?.container;
+    if (inv) {
+      for (let i = 0; i < inv.size; i++) {
+        const it = inv.getItem(i);
+        if (it && it.typeId === BOOK_ITEM_ID) {
+          lockCompanionBook(it);
+          try { inv.setItem(i, it); } catch {}
+          found = true;
+          break;
+        }
+      }
+    }
+  } catch {}
+  if (!found) addCompanionBookToInventory(player);
+  player.setDynamicProperty(PLAYER_BOOK_KEY, true);
+
+  try {
+    const drops = player.dimension.getEntities({
+      type: "minecraft:item",
+      location: player.location,
+      maxDistance: 24
+    });
+    for (const ent of drops) {
+      if (!ent.isValid || ent.hasTag("borya_book_keep")) continue;
+      let stack;
+      try {
+        stack = ent.getComponent(EntityComponentTypes.Item)?.itemStack;
+      } catch {}
+      if (stack?.typeId === BOOK_ITEM_ID) {
+        try { ent.remove(); } catch {}
+      }
+    }
+  } catch {}
+}
+
+function giveCompanionBook(player, force = false) {
+  if (!player || !player.isValid) return;
+  enforceCompanionBook(player);
+  if (force) {
+    player.sendMessage("\u00A7aReceived \u00A7eBorya's Guide & Controls\u00A7a! Use it anytime for touch menus.");
+  }
+}
+
+function handleCommandAction(player, action) {
+  if (!player || !player.isValid) return;
+  const act = (action || "menu").toLowerCase();
+  if (act === "wake") return recoverBorya(player, true);
+  if (act === "book") return giveCompanionBook(player, true);
+  if (act === "wheel") return openActionWheel(player);
+  if (act === "window") return openBoryaWindow(player);
+  if (act === "skills") return openSkillsMenu(player);
+  if (act === "home") {
+    const state = getState();
+    const borya = findBoryaEntity(state);
+    if (!state.homePos && !state.bedPos) {
+      player.sendMessage("\u00A7eNo home or bed assigned for Borya yet.");
+      return;
+    }
+    if (borya) {
+      state.activeOrder = { type: "go_home", targetCount: 1, progress: 0, startedTick: system.currentTick };
+      state.task = "go_home";
+      saveState();
+      say(borya, "go_home");
+    }
+    return;
+  }
+  if (act === "recall" || act === "come") {
+    const state = getState();
+    const borya = findBoryaEntity(state);
+    if (!borya || !borya.isValid) {
+      player.sendMessage("\u00A7eBorya isn't loaded nearby. Use [B] Emergency Wake / Unstuck if lost!");
+      return;
+    }
+    if (borya.dimension.id !== player.dimension.id) {
+      player.sendMessage("\u00A7eBorya is in another dimension right now.");
+      return;
+    }
+    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: system.currentTick };
+    state.task = "recall";
+    state.mode = "free";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "mcfriend.recall.done", { cooldownTicks: 200 });
+    player.sendMessage("\u00A7aBorya is on his way to you!");
+    return;
+  }
+  if (act === "chat" || act === "talk") return openChatMenu(player);
+  if (act === "actions" || act === "action") return openActionMenu(player);
+  if (act === "afk") return openCompanionHub(player);
+  return openCompanionHub(player);
+}
+
+// 1. Register native Bedrock custom slash commands (/borya:wake, /borya:book, etc.)
+try {
+  system.beforeEvents.startup.subscribe((init) => {
+    const reg = init?.customCommandRegistry;
+    if (!reg) return;
+    const perm = CommandPermissionLevel?.Any ?? 0;
+    const defs = [
+      { name: "borya:wake", desc: "Emergency wake and teleport Borya safely if stuck", action: "wake" },
+      { name: "borya:book", desc: "Re-obtain Borya's Guide & Controls mobile menu book", action: "book" },
+      { name: "borya:menu", desc: "Open Borya's Mobile Controls Hub", action: "menu" },
+      { name: "borya:window", desc: "Open [H] Borya's Window", action: "window" },
+      { name: "borya:skills", desc: "Open [K] Borya's Skills", action: "skills" },
+      { name: "borya:home", desc: "Send Borya back to his assigned home/bed", action: "home" },
+      { name: "borya:recall", desc: "Call Borya to your side", action: "recall" },
+      { name: "borya:chat", desc: "Open Borya's chat / quick questions", action: "chat" },
+      { name: "borya:actions", desc: "Open Borya's action wheel", action: "actions" }
+    ];
+    for (const d of defs) {
+      reg.registerCommand(
+        {
+          name: d.name,
+          description: d.desc,
+          permissionLevel: perm,
+          cheatsRequired: false
+        },
+        (origin) => {
+          const player = origin?.sourceEntity ?? origin?.initiator;
+          if (!player || player.typeId !== "minecraft:player") {
+            return {
+              status: CustomCommandStatus?.Failure ?? 1,
+              message: "Run this command as a player."
+            };
+          }
+          system.run(() => handleCommandAction(player, d.action));
+          return { status: CustomCommandStatus?.Success ?? 0 };
+        }
+      );
+    }
+  });
+} catch {}
+
+// 2. Scriptevent handler (/scriptevent borya:wake, /function borya/wake)
+system.afterEvents.scriptEventReceive.subscribe((ev) => {
+  if (!ev.id.startsWith("borya:")) return;
+  const action = ev.id.slice("borya:".length);
+  const player = ev.sourceEntity?.typeId === "minecraft:player"
+    ? ev.sourceEntity
+    : world.getAllPlayers()[0];
+  if (player) {
+    system.run(() => handleCommandAction(player, action));
+  }
+});
+
+// 3. Optional chat fallback (!borya wake, !borya book, borya wake)
+try {
+  world.beforeEvents?.chatSend?.subscribe((ev) => {
+    const msg = (ev.message || "").trim().toLowerCase();
+    const m = msg.match(/^[!/]?borya(?:\s+(wake|book|menu|window|skills|home|recall|come|chat|talk|actions|action|afk))?$/);
+    if (!m) return;
+    ev.cancel = true;
+    const player = ev.sender;
+    const action = m[1] || "menu";
+    system.run(() => handleCommandAction(player, action));
+  });
+} catch {}
+
+// 4. Player spawn: give guide book & spawn Borya automatically
+world.afterEvents.playerSpawn.subscribe((ev) => {
+  const player = ev.player;
+  if (!player || !player.isValid) return;
+  system.runTimeout(() => {
+    if (!player.isValid) return;
+    giveCompanionBook(player, false);
+    ensureBoryaSpawned(player);
+  }, 20);
+});

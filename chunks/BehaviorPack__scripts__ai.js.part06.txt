@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 1251-1500
+        return dist(c, center) <= REACH_APPROACH;
+      },
+      { goalPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z }, allowParkour: true }
+    );
+  }
+
+  if (!pathState.path) {
+    pathState.path = stepFinderInJob(pathState.finder, 64);
+    if (!pathState.path) {
+      if (pathState.finder.exhausted) {
+        // No route at all: fall back to direct steering so he keeps trying.
+        clearPath();
+        trackStuck(borya, state, tick, center);
+        steerToward(borya, center, speed);
+      }
+      return false;
+    }
+  }
+
+  const node = pathState.path[pathState.index];
+  if (!node) {
+    clearPath();
+    return false;
+  }
+  const waypoint = { x: node.x + 0.5, y: node.y, z: node.z + 0.5 };
+  if (dist(borya.location, waypoint) < 0.5) {
+    pathState.index += 1;
+    if (pathState.index >= pathState.path.length) clearPath();
+    return false;
+  }
+  trackStuck(borya, state, tick, center);
+  steerToward(borya, waypoint, speed);
+  return false;
+}
+
+/**
+ * A* navigation used by the long-distance orders (recall, scout, crafting
+ * approach, delivery). Returns the next waypoint centre or null.
+ */
+export function pathStepToward(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
+  if (!borya || !borya.isValid || !targetPos) return null;
+  const dim = borya.dimension;
+  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  if (dist(borya.location, center) <= REACH_HARD) {
+    clearPath();
+    return null;
+  }
+
+  const key = posKey(targetPos);
+  if (pathState.targetKey !== key || !pathState.path) {
+    pathState.targetKey = key;
+    pathState.path = null;
+    pathState.index = 0;
+    pathState.finder = new BaritonePathFinder(
+      dim,
+      borya.location,
+      (node) => {
+        const c = { x: node.x + 0.5, y: node.y + 0.5, z: node.z + 0.5 };
+        return dist(c, center) <= REACH_APPROACH;
+      },
+      { goalPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z }, allowParkour: true }
+    );
+  }
+
+  if (!pathState.path) {
+    pathState.path = stepFinderInJob(pathState.finder, 64);
+    if (!pathState.path) {
+      if (pathState.finder.exhausted) {
+        clearPath();
+        trackStuck(borya, state, tick, center);
+        steerToward(borya, center, speed);
+      }
+      return null;
+    }
+  }
+
+  const node = pathState.path[pathState.index];
+  if (!node) {
+    clearPath();
+    return null;
+  }
+  const waypoint = { x: node.x + 0.5, y: node.y, z: node.z + 0.5 };
+  if (dist(borya.location, waypoint) < 0.5) {
+    pathState.index += 1;
+    if (pathState.index >= pathState.path.length) clearPath();
+    return null;
+  }
+  trackStuck(borya, state, tick, center);
+  steerToward(borya, waypoint, speed);
+  return waypoint;
+}
+
+function takeLootFromBag(borya, loot) {
+  const taken = {};
+  const container = getBoryaContainer(borya);
+  if (!container) return taken;
+  for (const [id, want] of Object.entries(loot || {})) {
+    let remaining = want;
+    for (let i = 0; i < container.size && remaining > 0; i++) {
+      const it = container.getItem(i);
+      if (!it || it.typeId !== id) continue;
+      const take = Math.min(it.amount, remaining);
+      if (it.amount <= take) container.setItem(i, undefined);
+      else {
+        it.amount -= take;
+        container.setItem(i, it);
+      }
+      remaining -= take;
+      taken[id] = (taken[id] || 0) + take;
+    }
+  }
+  return taken;
+}
+
+function handLootToPlayer(borya, state, owner, loot) {
+  const taken = takeLootFromBag(borya, loot);
+  const pInv = owner.getComponent(EntityComponentTypes.Inventory)?.container;
+  let moved = 0;
+  for (const [id, amount] of Object.entries(taken)) {
+    if (amount <= 0) continue;
+    moved += amount;
+    if (pInv) {
+      const leftover = pInv.addItem(new ItemStack(id, amount));
+      if (leftover) {
+        try { owner.dimension.spawnItem(leftover, owner.location); } catch {}
+      }
+    } else {
+      try { owner.dimension.spawnItem(new ItemStack(id, amount), owner.location); } catch {}
+    }
+  }
+  refreshBagSummary(borya, state);
+  saveState();
+  return moved;
+}
+
+function dropLoot(borya, state, loot) {
+  const taken = takeLootFromBag(borya, loot);
+  for (const [id, amount] of Object.entries(taken)) {
+    if (amount <= 0) continue;
+    try {
+      const ent = borya.dimension.spawnItem(new ItemStack(id, amount), borya.location);
+      try { ent.addTag("borya_gift_drop"); } catch {}
+    } catch {}
+  }
+  refreshBagSummary(borya, state);
+  saveState();
+  return Object.values(taken).reduce((a, b) => a + b, 0);
+}
+
+function beginDelivery(borya, state, order, tick, source) {
+  const loot = order.loot || {};
+  if (Object.keys(loot).length === 0) {
+    finishOrder(borya, state, "idle");
+    if (source === "chop_wood") say(borya, "wood_none", { cooldownTicks: 60 });
+    else if (source === "go_mining") sayText(borya, "I didn't find anything worth bringing back.", { cooldownKey: "mine_none_deliver" });
+    return;
+  }
+  state.activeOrder = { type: "deliver_loot", targetCount: 1, progress: 0, startedTick: tick, loot, source };
+  state.task = "deliver_loot";
+  syncBoryaBehavior(borya, state);
+  saveState();
+  say(borya, "deliver_loot", { cooldownTicks: 60 });
+}
+
+/**
+ * Per-tick steering driver for scripted movement, follow catch-up and ledge recovery.
+ * Holds horizontal velocity at the exact requested player-matching speed
+ * (walk ~0.22, sprint ~0.29 blocks/tick), hops 1-block ledges, and slides around
+ * 2-block walls/trunks. Velocity is corrected with a delta instead of being wiped,
+ * so Borya keeps momentum and never feels sluggish.
+ */
+export function applyKnockback(entity, dirX, dirZ, hSpeed = 0.2, vJump = 0) {
+  if (!entity || !entity.isValid) return;
+  const len = Math.sqrt(dirX * dirX + dirZ * dirZ) || 1;
+  const nx = dirX / len;
+  const nz = dirZ / len;
+  const hs = Math.min(0.34, Math.max(0.0, hSpeed));
+  let vel = { x: 0, y: 0, z: 0 };
+  try { vel = entity.getVelocity(); } catch {}
+  const hx = hs > 0 ? nx * hs - vel.x : 0;
+  const hz = hs > 0 ? nz * hs - vel.z : 0;
+  try {
+    entity.applyImpulse({
+      x: hx,
+      y: Math.max(0, vJump - vel.y),
+      z: hz
+    });
+  } catch {}
+}
+
+export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
+  if (!entity || !entity.isValid) return;
+  const loc = entity.location;
+  const dx = targetPos.x - loc.x;
+  const dz = targetPos.z - loc.z;
+  const horiz = Math.sqrt(dx * dx + dz * dz);
+  if (horiz < 0.3) return;
+
+  let nx = dx / horiz;
+  let nz = dz / horiz;
+  const dim = entity.dimension;
+
+  let vel = { x: 0, y: 0, z: 0 };
+  try { vel = entity.getVelocity(); } catch {}
+  const by = Math.floor(loc.y + 0.5);
+
+  let grounded = false;
+  try {
+    const ground = dim.getBlock({ x: Math.floor(loc.x), y: Math.floor(loc.y - 0.05), z: Math.floor(loc.z) });
+    grounded = Boolean(ground && ground.isSolid);
+  } catch {}
+  const canJump = grounded && vel.y < 0.08;
+
+  let shouldJump = false;
+  let obstacleAhead = false;
+  let wallAhead = false;
+  let gapAhead = false;
+  let gapDeep = false;
+  const tick = system.currentTick;
+
+  try {
+    // Probe the ground in front of us (two samples catch step edges reliably).
+    for (const ahead of [0.6, 1.15]) {
+      const fx = Math.floor(loc.x + nx * ahead);
+      const fz = Math.floor(loc.z + nz * ahead);
+      const foot = dim.getBlock({ x: fx, y: by, z: fz });
+      const lower = dim.getBlock({ x: fx, y: by + 1, z: fz });
+      const upper = dim.getBlock({ x: fx, y: by + 2, z: fz });
+      const floorBelow = dim.getBlock({ x: fx, y: by - 1, z: fz });
+      const floorFarBelow = dim.getBlock({ x: fx, y: by - 3, z: fz });
+
+      if (foot && foot.isSolid && !isPassable(foot)) {
+        if (isPassable(lower) && isPassable(upper)) obstacleAhead = true;
+        else wallAhead = true;
+        break;
+      }
+      // A missing walkable floor directly ahead means a ledge/gap.
+      if (!floorBelow || (!floorBelow.isSolid && !floorBelow.isLiquid)) {
+        gapAhead = true;
+        const far2 = dim.getBlock({ x: Math.floor(loc.x + nx * 2.0), y: by - 1, z: Math.floor(loc.z + nz * 2.0) });
+        if ((!far2 || (!far2.isSolid && !far2.isLiquid)) && (!floorFarBelow || (!floorFarBelow.isSolid && !floorFarBelow.isLiquid))) {
+          gapDeep = true;
+        }
+        break;
+      }
+    }
+
+    if (obstacleAhead) {
+      // One-block step: hop cleanly while grounded.
+      if (canJump) shouldJump = true;

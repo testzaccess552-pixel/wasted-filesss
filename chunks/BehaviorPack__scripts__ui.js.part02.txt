@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ui.js lines 251-500
+  const actions = [];
+  const form = new ActionFormData()
+    .title("[R] Borya's Action Wheel");
+
+  let header = borya
+    ? `Task: ${TASK_LABELS[state.task] || state.task}`
+    : "Borya is currently far away or unloaded.";
+
+  if (state.pendingQuestion) {
+    header = `\u00A7eBorya asks: ${state.pendingQuestion.prompt}\u00A7r`;
+    form.button(`\u00A7a${state.pendingQuestion.yesLabel || "Let's go"}`, "textures/items/emerald");
+    actions.push("answer_yes");
+    form.button(`\u00A7c${state.pendingQuestion.noLabel || "No"}`, "textures/items/redstone_dust");
+    actions.push("answer_no");
+  }
+
+  form.body(header);
+
+  if (state.fainted || state.sleeping) {
+    form.button("Wake Borya Up", "textures/items/feather");
+    actions.push("wake_up");
+  }
+
+  const isFollowing = state.mode === "follow";
+  form.button(isFollowing ? "Stop following me" : "Follow me", "textures/items/lead");
+  actions.push("toggle_follow");
+
+  form.button("Go home", "textures/items/door_wood");
+  actions.push("go_home");
+
+  form.button("Recall Borya\n(Bring him back to you)", "textures/items/ender_pearl");
+  actions.push("recall");
+
+  form.button("Chat with Borya\n(Ask him 12 questions)", "textures/items/book_normal");
+  actions.push("chat");
+
+  form.button("Actions\n(5 things Borya can do)", "textures/items/iron_axe");
+  actions.push("action_menu");
+
+  form.button("Ask Borya...\n(Chop wood / Go mining / Find food)", "textures/items/iron_pickaxe");
+  actions.push("ask_submenu");
+
+  const held = getPlayerMainhand(player).item;
+  const heldLabel = held ? `This is for you\n(Give ${formatItemName(held.typeId)})` : "This is for you\n(Hold an item first)";
+  form.button(heldLabel, "textures/items/apple");
+  actions.push("give_held");
+
+  form.button("This is your bed\n(Look at or stand near a bed)", "textures/items/bed_red");
+  actions.push("assign_bed");
+
+  form.button(`Give me the ore (${state.oreBagCount} in bag)`, "textures/items/raw_iron");
+  actions.push("give_ore");
+
+  form.button("Open [H] Borya's Window");
+  actions.push("open_window");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;
+
+  const choice = actions[res.selection];
+  if (!choice) return;
+
+  if (choice === "open_window") return openBoryaWindow(player);
+
+  if (choice === "answer_yes" || choice === "answer_no") {
+    const q = state.pendingQuestion;
+    state.pendingQuestion = null;
+    if (q?.id === "mine_invite") {
+      if (choice === "answer_yes") {
+        state.borya.mineUnlocked = true;
+        if (!hasMineSkill(state, "pick_1")) state.mine.unlocked.push("pick_1");
+        state.borya.points += 1;
+        playBoryaSound(borya, "borya.skills.riser");
+        say(borya, "ask_mine_day_yes");
+        player.sendMessage("\u00A7aBorya unlocked Mine branch & Wooden Pickaxe! Check [K] Skills -> Mine.");
+      } else {
+        say(borya, "ask_mine_day_no");
+      }
+    }
+    saveState();
+    return;
+  }
+
+  if (!borya || !borya.isValid) {
+    player.sendMessage("\u00A7eBorya isn't loaded nearby. Use [B] Emergency Wake / Unstuck if lost!");
+    return;
+  }
+
+  if (choice === "wake_up") {
+    recoverBorya(player, false);
+    return;
+  }
+
+  if (choice === "assign_bed") {
+    const bedBlock = findAimedOrNearbyBed(player);
+    if (!bedBlock) {
+      player.sendMessage("\u00A7eLook directly at a bed (or stand next to it) and pick 'This is your bed'.");
+      return;
+    }
+    const bedCoord = { x: bedBlock.location.x, y: bedBlock.location.y, z: bedBlock.location.z };
+    if (state.bedPos && state.bedPos.x === bedCoord.x && state.bedPos.y === bedCoord.y && state.bedPos.z === bedCoord.z) {
+      player.sendMessage("\u00A7eIt's already his bed.");
+      return;
+    }
+    state.bedPos = bedCoord;
+    state.bedDim = bedBlock.dimension.id;
+    state.homePos = { ...bedCoord };
+    state.homeDim = bedBlock.dimension.id;
+    saveState();
+    say(borya, "bed_new");
+    player.sendMessage(`\u00A7aAssigned Borya's bed & home at X:${bedCoord.x} Y:${bedCoord.y} Z:${bedCoord.z}.`);
+    return;
+  }
+
+  if (!nearby && choice !== "go_home" && choice !== "toggle_follow" && choice !== "recall") {
+    player.sendMessage("\u00A7eWalk closer to Borya first!");
+    return;
+  }
+
+  if (!state.trustReady && (choice === "toggle_follow" || choice === "ask_submenu" || choice === "go_home")) {
+    const line = EARLY_TRUST_REFUSALS[Math.floor(Math.random() * EARLY_TRUST_REFUSALS.length)];
+    sayText(borya, line);
+    return;
+  }
+
+  if (choice === "toggle_follow") {
+    if (state.mode === "follow") {
+      state.mode = "free";
+      state.activeOrder = null;
+      state.task = "idle";
+      syncBoryaBehavior(borya, state);
+      saveState();
+      sayText(borya, "Got it, I'll roam freely nearby.");
+    } else {
+      if (isAngry(state, tick)) {
+        say(borya, "angry_refuse", { mad: true });
+        return;
+      }
+      if (state.tired) {
+        say(borya, "tired_follow");
+        return;
+      }
+      if (player.location.y < 52 && !state.borya.mineUnlocked) {
+        sayText(borya, LANG["mcfriend.follow.mine"] || "Borya is afraid of the dark and won't go into mines yet.");
+        return;
+      }
+      state.mode = "follow";
+      state.activeOrder = null;
+      state.task = "follow";
+      syncBoryaBehavior(borya, state);
+      saveState();
+      say(borya, "follow_me");
+    }
+    return;
+  }
+
+  if (choice === "recall") {
+    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: tick };
+    state.task = "recall";
+    state.mode = "free";
+    syncBoryaBehavior(borya, state);
+    saveState();
+    say(borya, "mcfriend.recall.done", { cooldownTicks: 300 });
+    player.sendMessage("\u00A7aBorya is on his way to you!");
+    return;
+  }
+
+  if (choice === "chat") return openChatMenu(player, borya, state);
+
+  if (choice === "action_menu") return openActionMenu(player, borya, state);
+
+  if (choice === "go_home") {
+    if (!state.homePos && !state.bedPos) {
+      say(borya, "no_home");
+      player.sendMessage("\u00A7eNo home set! Assign Borya's bed first.");
+      return;
+    }
+    state.activeOrder = { type: "go_home", targetCount: 1, progress: 0, startedTick: tick };
+    state.task = "go_home";
+    saveState();
+    say(borya, "go_home");
+    return;
+  }
+
+  if (choice === "give_ore") {
+    const container = getBoryaContainer(borya);
+    const pInv = player.getComponent(EntityComponentTypes.Inventory)?.container;
+    if (!container || !pInv) return;
+    let moved = 0;
+    for (let i = 0; i < container.size; i++) {
+      const it = container.getItem(i);
+      if (!it || !ORE_ITEMS.has(it.typeId)) continue;
+      moved += it.amount;
+      const leftover = pInv.addItem(it.clone());
+      if (leftover) player.dimension.spawnItem(leftover, player.location);
+      container.setItem(i, undefined);
+    }
+    refreshBagSummary(borya, state);
+    saveState();
+    if (moved === 0) {
+      player.sendMessage("\u00A7eBorya has no ore right now.");
+    } else {
+      say(borya, "mine_ore_give");
+      player.sendMessage(`\u00A7aBorya handed you ${moved} ore!`);
+    }
+    return;
+  }
+
+  if (choice === "give_held") {
+    const { item, slot, container } = getPlayerMainhand(player);
+    if (!item || !container) {
+      player.sendMessage("\u00A7eHold an item in your main hand first, then pick 'This is for you'.");
+      return;
+    }
+    const single = item.clone();
+    single.amount = 1;
+    const resAdd = addItemToBorya(borya, state, single);
+    if (!resAdd.accepted) {
+      if (resAdd.bagFull) {
+        say(borya, "gift_full");
+      } else if (resAdd.perm?.reasonKey) {
+        say(borya, resAdd.perm.reasonKey, { tag: resAdd.perm.tag, vars: resAdd.perm.vars, cooldownTicks: 10 });
+        if (resAdd.perm.langKey && LANG[resAdd.perm.langKey]) {
+          player.sendMessage("\u00A7e" + LANG[resAdd.perm.langKey]);
+        }
+      }
+      return;
+    }
+
+    if (item.amount <= 1) container.setItem(slot, undefined);
+    else {
+      item.amount -= 1;
+      container.setItem(slot, item);
+    }
+    if (resAdd.equipped) {
+      say(borya, "fight_gear_got", { cooldownTicks: 10 });
+    } else {
+      const reaction = giftReaction(item.typeId);
+      say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 10 });
+    }
+    return;
+  }
+
+  if (choice === "ask_submenu") {
+    return openAskSubmenu(player, borya, state);
+  }
+}
+
+async function openAskSubmenu(player, borya, state) {
+  const tick = system.currentTick;

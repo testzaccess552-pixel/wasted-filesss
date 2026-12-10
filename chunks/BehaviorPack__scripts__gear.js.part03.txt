@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/gear.js lines 501-750
+    remaining -= take;
+  }
+  return remaining === 0;
+}
+
+export function addBagItem(borya, container, itemId, amount = 1) {
+  if (!container) return;
+  const leftover = container.addItem(new ItemStack(itemId, amount));
+  if (leftover) {
+    try { borya.dimension.spawnItem(leftover, borya.location); } catch {}
+  }
+}
+
+function getOnlineOwner(state) {
+  const players = world.getAllPlayers();
+  if (players.length === 0) return null;
+  return players.find(p => p.id === state.ownerId) || players[0];
+}
+
+function giveItemToOwner(owner, itemId, amount = 1) {
+  if (!owner || !owner.isValid) return false;
+  const inv = owner.getComponent(EntityComponentTypes.Inventory)?.container;
+  if (inv) {
+    const leftover = inv.addItem(new ItemStack(itemId, amount));
+    if (leftover) {
+      try { owner.dimension.spawnItem(leftover, owner.location); } catch {}
+    }
+    return true;
+  }
+  try { owner.dimension.spawnItem(new ItemStack(itemId, amount), owner.location); } catch {}
+  return true;
+}
+
+const CRAFTING_TABLE_ID = "minecraft:crafting_table";
+
+const CRAFT_RECIPES = {
+  "minecraft:wooden_pickaxe": { planks: 3, sticks: 2 },
+  "minecraft:stone_pickaxe": { cobble: 3, sticks: 2 },
+  "minecraft:iron_pickaxe": { iron: 3, sticks: 2 },
+  "minecraft:wooden_sword": { planks: 2, sticks: 1 },
+  "minecraft:stone_sword": { cobble: 2, sticks: 1 },
+  "minecraft:iron_sword": { iron: 2, sticks: 1 },
+  "minecraft:wooden_axe": { planks: 3, sticks: 2 },
+  "minecraft:stone_axe": { cobble: 3, sticks: 2 },
+  "minecraft:iron_axe": { iron: 3, sticks: 2 },
+  "minecraft:iron_chestplate": { iron: 8 }
+};
+
+function getCraftCounts(borya) {
+  return {
+    logs: countItemInBag(borya, it => LOG_ITEMS.has(it.typeId)),
+    planks: countItemInBag(borya, it => it.typeId.endsWith("_planks")),
+    sticks: countItemInBag(borya, it => it.typeId === "minecraft:stick"),
+    cobble: countItemInBag(borya, it => it.typeId === "minecraft:cobblestone" || it.typeId === "minecraft:cobbled_deepslate"),
+    iron: countItemInBag(borya, it => it.typeId === "minecraft:iron_ingot" || it.typeId === "minecraft:raw_iron")
+  };
+}
+
+function canCraftGoal(c, recipe, hasTable) {
+  if (!recipe) return false;
+  if (!hasTable && c.planks < 4) return false;
+  const planksAvailable = hasTable ? c.planks : c.planks - 4;
+  if ((recipe.planks || 0) > planksAvailable) return false;
+  if ((recipe.sticks || 0) > c.sticks) return false;
+  if ((recipe.cobble || 0) > c.cobble) return false;
+  if ((recipe.iron || 0) > c.iron) return false;
+  return true;
+}
+
+export function hasCraftingTableItem(borya) {
+  return countItemInBag(borya, it => it.typeId === CRAFTING_TABLE_ID) > 0;
+}
+
+export function ensureCraftingTableItem(borya, state, sayFn) {
+  if (hasCraftingTableItem(borya)) return true;
+  const container = getBoryaContainer(borya);
+  if (!container) return false;
+  const planks = countItemInBag(borya, it => it.typeId.endsWith("_planks"));
+  if (planks < 4) return false;
+  if (!takeBagMatching(container, it => it.typeId.endsWith("_planks"), 4)) return false;
+  addBagItem(borya, container, CRAFTING_TABLE_ID, 1);
+  refreshBagSummary(borya, state);
+  saveState();
+  sayFn?.("craft_table_item", { cooldownTicks: 300 });
+  return true;
+}
+
+/**
+ * Picks the next sensible workshop goal. Reserves 4 planks for a crafting table
+ * when Borya does not already carry one.
+ */
+export function chooseCraftGoal(borya, state) {
+  const c = getCraftCounts(borya);
+  const hasTable = hasCraftingTableItem(borya);
+  const can = recipe => canCraftGoal(c, recipe, hasTable);
+
+  const main = state.gear.mainhand;
+  const hasPick = Boolean(PICKAXE_TIERS[main]) || countItemInBag(borya, it => Boolean(PICKAXE_TIERS[it.typeId])) > 0;
+  const hasSword = Boolean(SWORD_TIERS[main]) || countItemInBag(borya, it => Boolean(SWORD_TIERS[it.typeId])) > 0;
+  const hasAxe = Boolean(AXE_TIERS[main]) || countItemInBag(borya, it => Boolean(AXE_TIERS[it.typeId])) > 0;
+
+  if (state.borya.gatheringUnlocked) {
+    if (!hasPick && state.borya.mineUnlocked) {
+      const pickLimit = getPickaxeTierLimit(state);
+      if (pickLimit >= 3 && can(CRAFT_RECIPES["minecraft:iron_pickaxe"])) {
+        return { itemId: "minecraft:iron_pickaxe", source: "self" };
+      }
+      if (pickLimit >= 2 && can(CRAFT_RECIPES["minecraft:stone_pickaxe"])) {
+        return { itemId: "minecraft:stone_pickaxe", source: "self" };
+      }
+      if (getToolTierLimit(state) >= 1 && can(CRAFT_RECIPES["minecraft:wooden_pickaxe"])) {
+        return { itemId: "minecraft:wooden_pickaxe", source: "self" };
+      }
+    }
+
+    const swordLimit = getSwordTierLimit(state);
+    if (!hasSword && state.borya.fightUnlocked) {
+      if (swordLimit >= 3 && can(CRAFT_RECIPES["minecraft:iron_sword"])) {
+        return { itemId: "minecraft:iron_sword", source: "self" };
+      }
+      if (swordLimit >= 2 && can(CRAFT_RECIPES["minecraft:stone_sword"])) {
+        return { itemId: "minecraft:stone_sword", source: "self" };
+      }
+      if (swordLimit >= 1 && can(CRAFT_RECIPES["minecraft:wooden_sword"])) {
+        return { itemId: "minecraft:wooden_sword", source: "self" };
+      }
+    }
+
+    const toolLimit = getToolTierLimit(state);
+    if (!hasAxe) {
+      if (toolLimit >= 3 && can(CRAFT_RECIPES["minecraft:iron_axe"])) {
+        return { itemId: "minecraft:iron_axe", source: "self" };
+      }
+      if (toolLimit >= 2 && can(CRAFT_RECIPES["minecraft:stone_axe"])) {
+        return { itemId: "minecraft:stone_axe", source: "self" };
+      }
+      if (toolLimit >= 1 && can(CRAFT_RECIPES["minecraft:wooden_axe"])) {
+        return { itemId: "minecraft:wooden_axe", source: "self" };
+      }
+    }
+
+    if (!state.gear.chest && state.borya.fightUnlocked &&
+        getArmorTierLimit(state) >= 2 && can(CRAFT_RECIPES["minecraft:iron_chestplate"])) {
+      return { itemId: "minecraft:iron_chestplate", source: "self" };
+    }
+  }
+
+  const owner = getOnlineOwner(state);
+  const now = system.currentTick;
+  let lastGift = state.lastCraftGiftTick ?? -9999;
+  if (lastGift > now) lastGift = -9999;
+  if (owner && owner.isValid && owner.dimension.id === borya.dimension.id) {
+    const gx = owner.location.x - borya.location.x;
+    const gz = owner.location.z - borya.location.z;
+    if (gx * gx + gz * gz <= 256 && now - lastGift >= 1800) {
+      if (can(CRAFT_RECIPES["minecraft:stone_pickaxe"])) {
+        return { itemId: "minecraft:stone_pickaxe", source: "gift" };
+      }
+      if (can(CRAFT_RECIPES["minecraft:wooden_pickaxe"])) {
+        return { itemId: "minecraft:wooden_pickaxe", source: "gift" };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Consumes recipe materials and creates the finished item at the table.
+ * Gifts are handed to the player; self gear is equipped or stowed.
+ */
+export function craftGoalAtTable(borya, state, itemId, owner = null) {
+  const recipe = CRAFT_RECIPES[itemId];
+  if (!recipe) return false;
+  const container = getBoryaContainer(borya);
+  if (!container) return false;
+
+  const c = getCraftCounts(borya);
+  if (!canCraftGoal(c, recipe, true)) return false;
+
+  const takePlanks = n => takeBagMatching(container, it => it.typeId.endsWith("_planks"), n);
+  const takeSticks = n => takeBagMatching(container, it => it.typeId === "minecraft:stick", n);
+  const takeCobble = n => takeBagMatching(container, it => it.typeId === "minecraft:cobblestone" || it.typeId === "minecraft:cobbled_deepslate", n);
+  const takeIron = n => takeBagMatching(container, it => it.typeId === "minecraft:iron_ingot" || it.typeId === "minecraft:raw_iron", n);
+
+  if (recipe.planks && !takePlanks(recipe.planks)) return false;
+  if (recipe.sticks && !takeSticks(recipe.sticks)) return false;
+  if (recipe.cobble && !takeCobble(recipe.cobble)) return false;
+  if (recipe.iron && !takeIron(recipe.iron)) return false;
+
+  let gaveToOwner = false;
+  if (owner && owner.isValid) gaveToOwner = giveItemToOwner(owner, itemId, 1);
+  if (!gaveToOwner) {
+    const res = addItemToBorya(borya, state, new ItemStack(itemId, 1));
+    if (!res.accepted) addBagItem(borya, container, itemId, 1);
+  }
+
+  refreshBagSummary(borya, state);
+  saveState();
+  return true;
+}
+
+/**
+ * Workshop routine: turns logs into planks, planks into sticks, then starts a
+ * scripted crafting-table session so tools are made at a real placed table.
+ */
+export function runAutonomousCrafting(borya, state, sayFn) {
+  if (state.activeOrder) return false;
+  const container = getBoryaContainer(borya);
+  if (!container) return false;
+
+  const counts = () => ({
+    logs: countItemInBag(borya, it => LOG_ITEMS.has(it.typeId)),
+    planks: countItemInBag(borya, it => it.typeId.endsWith("_planks")),
+    sticks: countItemInBag(borya, it => it.typeId === "minecraft:stick"),
+    cobble: countItemInBag(borya, it => it.typeId === "minecraft:cobblestone" || it.typeId === "minecraft:cobbled_deepslate"),
+    iron: countItemInBag(borya, it => it.typeId === "minecraft:iron_ingot" || it.typeId === "minecraft:raw_iron")
+  });
+
+  const takePlanks = n => takeBagMatching(container, it => it.typeId.endsWith("_planks"), n);
+  const takeSticks = n => takeBagMatching(container, it => it.typeId === "minecraft:stick", n);
+  const takeCobble = n => takeBagMatching(container, it => it.typeId === "minecraft:cobblestone" || it.typeId === "minecraft:cobbled_deepslate", n);
+  const takeIron = n => takeBagMatching(container, it => it.typeId === "minecraft:iron_ingot" || it.typeId === "minecraft:raw_iron", n);
+
+  const hasPick = Boolean(PICKAXE_TIERS[state.gear.mainhand]) || countItemInBag(borya, it => Boolean(PICKAXE_TIERS[it.typeId])) > 0;
+  const hasSword = Boolean(SWORD_TIERS[state.gear.mainhand]) || countItemInBag(borya, it => Boolean(SWORD_TIERS[it.typeId])) > 0;
+  const hasAxe = Boolean(AXE_TIERS[state.gear.mainhand]) || countItemInBag(borya, it => Boolean(AXE_TIERS[it.typeId])) > 0;
+
+  const owner = getOnlineOwner(state);
+  const now = system.currentTick;
+  let lastGift = state.lastCraftGiftTick ?? -9999;
+  if (lastGift > now) lastGift = -9999;
+
+  const craftSelfPick = () => {
+    const c = counts();
+    if (c.iron >= 3 && c.sticks >= 2 && getPickaxeTierLimit(state) >= 3 && takeIron(3) && takeSticks(2)) {
+      addBagItem(borya, container, "minecraft:iron_pickaxe", 1);
+      sayFn("iron_made", { vars: { item: "Iron Pickaxe" }, cooldownTicks: 240 });
+      return true;
+    }
+    if (c.cobble >= 3 && c.sticks >= 2 && getPickaxeTierLimit(state) >= 2 && takeCobble(3) && takeSticks(2)) {
+      addBagItem(borya, container, "minecraft:stone_pickaxe", 1);
+      sayFn("stone_made", { vars: { item: "Stone Pickaxe" }, cooldownTicks: 240 });
+      return true;
+    }
+    if (c.planks >= 3 && c.sticks >= 2 && getToolTierLimit(state) >= 1 && takePlanks(3) && takeSticks(2)) {
+      addBagItem(borya, container, "minecraft:wooden_pickaxe", 1);
+      sayFn("tools_made", { vars: { item: "Wooden Pickaxe" }, cooldownTicks: 240 });
+      return true;
+    }
+    return false;

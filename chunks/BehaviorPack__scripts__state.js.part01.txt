@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/state.js lines 1-250
+import { world } from "@minecraft/server";
+
+export const STATE_KEY = "borya:state_v1";
+export const PLAYER_BOOK_KEY = "borya:got_book_v1";
+export const BORYA_ENTITY_ID = "borya:borya";
+export const BORYA_TAG = "borya_companion";
+export const BOOK_ITEM_ID = "borya:companion_book";
+
+// Fight XP thresholds per level from FightProgress.java
+export const FIGHT_XP_THRESHOLDS = [2, 3, 4, 5, 6, 8, 11, 15, 20, 27, 36, 48, 64, 85, 113];
+// Mine XP thresholds per level from MineProgress.java
+export const MINE_XP_THRESHOLDS = [30, 40, 54, 72, 96, 128, 170, 226, 300];
+
+export const TASK_LABELS = {
+  idle: "Doing nothing",
+  at_home: "At home",
+  follow: "Following you",
+  chop_wood: "Chopping wood for you",
+  go_mining: "Mining ore",
+  find_food: "Looking for food",
+  sleep: "Sleeping",
+  go_home: "Heading home",
+  deliver_loot: "Handing over supplies",
+  fight: "Fighting",
+  faint: "Passed out",
+  hiding_rain: "Taking shelter from rain",
+  watching: "Watching you survive",
+  gathering: "Crafting gear for himself",
+  craft_item: "Crafting at a table",
+  angry: "Grumbling at you",
+  left: "Left permanently",
+  // Phase 2 tasks
+  recall: "Coming back to you",
+  chat: "Talking with you",
+  action: "Carrying out your order",
+  scout: "Looking around",
+  afk: "Keeping watch while you rest"
+};
+
+export const FIGHT_SKILLS = [
+  { id: "sword_1", name: "Wooden Sword", req: null, desc: "Borya learns to use a wooden sword." },
+  { id: "sword_2", name: "Stone Sword", req: "sword_1", desc: "Borya learns to use a stone sword." },
+  { id: "sword_3", name: "Iron & Gold Sword", req: "sword_2", desc: "Borya learns to use iron and gold swords." },
+  { id: "sword_4", name: "Diamond Sword", req: "sword_3", desc: "Borya learns to use a diamond sword." },
+  { id: "sword_5", name: "Netherite Sword", req: "sword_4", desc: "Borya learns to use a netherite sword." },
+  { id: "armor_1", name: "Leather & Chainmail Armor", req: "sword_1", desc: "Borya learns to wear leather and chainmail armor." },
+  { id: "armor_2", name: "Iron & Gold Armor", req: "armor_1", desc: "Borya learns to wear iron and gold armor." },
+  { id: "armor_3", name: "Diamond Armor", req: "armor_2", desc: "Borya learns to wear diamond armor." },
+  { id: "armor_4", name: "Netherite Armor", req: "armor_3", desc: "Borya learns to wear netherite armor." },
+  { id: "bow", name: "Bow", req: "sword_2", desc: "Borya learns to shoot a bow." },
+  { id: "shield", name: "Shield", req: "armor_1", desc: "Borya learns to block with a shield." },
+  { id: "sweep", name: "Sweeping Strike", req: "sword_3", desc: "Borya learns sweeping attacks that hit all nearby mobs." },
+  { id: "jump_crit", name: "Critical Leap", req: "sword_2", desc: "Borya learns to perform critical jump strikes." },
+  { id: "skeletons", name: "Skeletons", req: "bow", desc: "Borya learns to dodge skeleton arrows." },
+  { id: "creeper", name: "Creeper", req: "sword_3", desc: "Borya learns hit-and-backstep tactics to defeat creepers safely." }
+];
+
+export const MINE_SKILLS = [
+  { id: "pick_1", name: "Wooden Pickaxe", req: null, auto: true, desc: "Unlocks automatically while mining with you." },
+  { id: "pick_2", name: "Stone & Gold Pickaxe", req: "pick_1", desc: "Borya learns to use stone and gold pickaxes." },
+  { id: "pick_3", name: "Iron Pickaxe", req: "pick_2", desc: "Borya learns to use an iron pickaxe." },
+  { id: "pick_4", name: "Diamond Pickaxe", req: "pick_3", desc: "Borya learns to use a diamond pickaxe." },
+  { id: "pick_5", name: "Netherite Pickaxe", req: "pick_4", desc: "Borya learns to use a netherite pickaxe." },
+  { id: "fortune_1", name: "Fortune I", req: "pick_2", desc: "Borya learns to occasionally mine extra ore from a block." },
+  { id: "fortune_2", name: "Fortune II", req: "fortune_1", desc: "Borya gets extra ore from blocks more often." },
+  { id: "fortune_3", name: "Fortune III", req: "fortune_2", desc: "Borya gets extra ore from blocks even more often." },
+  { id: "mine_alone", name: "Goes Mining Alone", req: "pick_3", desc: "Borya learns to go mining alone or when asked." },
+  { id: "finds", name: "Finds", req: "mine_alone", desc: "Borya brings rare finds from mines: enchanted books, golden apples, and music discs." }
+];
+
+export function createDefaultState() {
+  return {
+    version: 1,
+    entityId: null,
+    ownerId: null,
+    ownerName: null,
+    spawnedOnce: false,
+    leftForever: false,
+    metPlayer: false,
+
+    // Early observation / trust gate (Java: Borya watches first)
+    trustTicks: 0,
+    trustActions: 0,
+    trustReady: false,
+
+    // Mode & current task
+    mode: "follow", // "follow" | "free" | "stay"
+    task: "watching",
+    lastKnownPos: null,
+    lastKnownDim: "minecraft:overworld",
+
+    // Home & Bed
+    homePos: null,
+    homeDim: "minecraft:overworld",
+    bedPos: null,
+    bedDim: "minecraft:overworld",
+
+    // Core Meters (0..10)
+    meters: {
+      hunger: 10.0,
+      energy: 10.0,
+      relationship: 5.0,
+      attention: 0.0
+    },
+    tired: false,
+    fainted: false,
+    sleeping: false,
+
+    // Phase 2: face expression, stance and AFK awareness
+    expression: 0, // 0 normal, 1 blink, 2 happy, 3 angry, 4 sleepy, 5 curious
+    crouching: false,
+    afk: false,
+    afkSinceTick: -9999,
+    lastIdleTalkTick: -9999,
+
+    // Anger / incident states
+    walledCount: 0,
+    lastWalledTick: -9999,
+    angryUntilTick: -1,
+    meatStolen: false,
+    lastHuntedPos: null,
+    lastHuntedTick: -9999,
+
+    // Contextual question waiting for [R] reply
+    pendingQuestion: null, // { id, prompt, yesLabel, noLabel, createdTick }
+    answeredQuestions: [],
+
+    // Task progress
+    activeOrder: null, // { type, targetCount, progress, startedTick, durationTicks, loot }
+    oreBagCount: 0,
+    lastCraftGiftTick: -9999,
+
+    // Equipped gear & block stockpile mirrors
+    gear: {
+      mainhand: null,
+      offhand: null,
+      head: null,
+      chest: null,
+      legs: null,
+      feet: null
+    },
+    blocksCount: 0,
+
+    // Borya Main Milestone Branch
+    borya: {
+      playTicks: 0,
+      points: 0,
+      toolsTier: 1, // 1=Wooden, 2=Stone/Gold, 3=Iron, 4=Diamond, 5=Netherite
+      fightUnlocked: false,
+      mineUnlocked: false,
+      gatheringUnlocked: false
+    },
+
+    // Fight Skill Branch
+    fight: {
+      level: 0,
+      xp: 0,
+      points: 0,
+      unlocked: []
+    },
+
+    // Mine Skill Branch
+    mine: {
+      level: 0,
+      xp: 0,
+      points: 0,
+      unlocked: []
+    },
+
+    // Cooldowns & diagnostics
+    cooldowns: {},
+    marks: []
+  };
+}
+
+let cachedState = null;
+
+export function getState() {
+  if (cachedState) return cachedState;
+  try {
+    const raw = world.getDynamicProperty(STATE_KEY);
+    if (typeof raw === "string" && raw.length > 0) {
+      const parsed = JSON.parse(raw);
+      const def = createDefaultState();
+      cachedState = {
+        ...def,
+        ...parsed,
+        meters: { ...def.meters, ...(parsed.meters || {}) },
+        gear: { ...def.gear, ...(parsed.gear || {}) },
+        borya: { ...def.borya, ...(parsed.borya || {}) },
+        fight: { ...def.fight, ...(parsed.fight || {}) },
+        mine: { ...def.mine, ...(parsed.mine || {}) },
+        cooldowns: parsed.cooldowns || {},
+        marks: Array.isArray(parsed.marks) ? parsed.marks : [],
+        answeredQuestions: Array.isArray(parsed.answeredQuestions) ? parsed.answeredQuestions : []
+      };
+      return cachedState;
+    }
+  } catch (e) {
+    // Fallback to clean state if corrupted
+  }
+  cachedState = createDefaultState();
+  return cachedState;
+}
+
+export function saveState() {
+  if (!cachedState) return;
+  try {
+    // Keep marks bounded
+    if (cachedState.marks.length > 20) {
+      cachedState.marks = cachedState.marks.slice(-20);
+    }
+    world.setDynamicProperty(STATE_KEY, JSON.stringify(cachedState));
+  } catch (e) {
+    // Ignore transient save errors
+  }
+}
+
+export function hasFightSkill(state, skillId) {
+  return state.fight.unlocked.includes(skillId);
+}
+
+export function hasMineSkill(state, skillId) {
+  return state.mine.unlocked.includes(skillId);
+}
+
+export function getSwordTierLimit(state) {
+  let tier = 0;
+  for (let i = 1; i <= 5; i++) {
+    if (hasFightSkill(state, `sword_${i}`)) tier = i;
+  }
+  return tier;
+}
+
+export function getArmorTierLimit(state) {
+  let tier = 0;
+  for (let i = 1; i <= 4; i++) {
+    if (hasFightSkill(state, `armor_${i}`)) tier = i;
+  }
+  return tier;
+}
+
+export function getPickaxeTierLimit(state) {
+  let tier = 0;
+  for (let i = 1; i <= 5; i++) {
+    if (hasMineSkill(state, `pick_${i}`)) tier = i;
+  }
+  return tier;
+}
+

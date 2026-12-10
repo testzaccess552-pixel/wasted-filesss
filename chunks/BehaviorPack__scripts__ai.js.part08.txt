@@ -1,0 +1,251 @@
+# BehaviorPack/scripts/ai.js lines 1751-2000
+export function feedBoryaFromBag(borya, state) {
+  const container = getBoryaContainer(borya);
+  if (!container) return false;
+  let bestIdx = -1;
+  let bestVal = 0;
+  for (let i = 0; i < container.size; i++) {
+    const it = container.getItem(i);
+    if (!it) continue;
+    const val = FOOD_VALUES[it.typeId] || 0;
+    if (val > bestVal) {
+      bestVal = val;
+      bestIdx = i;
+    }
+  }
+  if (bestIdx === -1) return false;
+
+  const chosen = container.getItem(bestIdx);
+  if (chosen.amount <= 1) container.setItem(bestIdx, undefined);
+  else {
+    chosen.amount -= 1;
+    container.setItem(bestIdx, chosen);
+  }
+  state.meters.hunger = clampMeter(state.meters.hunger + bestVal);
+  try {
+    const hp = borya.getComponent(EntityComponentTypes.Health);
+    if (hp) hp.setCurrentValue(Math.min(hp.effectiveMax, hp.currentValue + bestVal));
+  } catch {}
+  playBoryaSound(borya, "minecraft:random.eat");
+  refreshBagSummary(borya, state);
+  saveState();
+  return true;
+}
+
+function findNearestBlock(dim, center, yRadius, xzRadius, predicate) {
+  const cx = Math.floor(center.x);
+  const cy = Math.floor(center.y);
+  const cz = Math.floor(center.z);
+  const maxR = Math.min(xzRadius, 9);
+  const maxY = Math.min(yRadius, 4);
+  for (let r = 1; r <= maxR; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+        for (let dy = -maxY; dy <= maxY; dy++) {
+          const pos = { x: cx + dx, y: cy + dy, z: cz + dz };
+          try {
+            const blk = dim.getBlock(pos);
+            if (blk && predicate(blk, pos)) {
+              return { block: blk, pos };
+            }
+          } catch {}
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function finishOrder(borya, state, newTask = "idle") {
+  state.activeOrder = null;
+  state.task = newTask;
+  syncBoryaBehavior(borya, state);
+  saveState();
+}
+
+/**
+ * Finds a spot for the crafting table that Borya can really use: the cell and
+ * the cell above must be free, the ground must be solid, and there must be a
+ * standable cell nearby with a clear line of sight to the table.
+ */
+function findCraftTableSpot(borya) {
+  const loc = borya.location;
+  const dim = borya.dimension;
+  const bx = Math.floor(loc.x);
+  const by = Math.floor(loc.y);
+  const bz = Math.floor(loc.z);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const stands = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+  for (const radius of [1, 2]) {
+    for (const [dx, dz] of dirs) {
+      const cx = bx + dx * radius;
+      const cz = bz + dz * radius;
+      const pos = { x: cx, y: by, z: cz };
+      const lower = getBlockSafe(dim, pos);
+      const upper = getBlockSafe(dim, { x: cx, y: by + 1, z: cz });
+      const support = getBlockSafe(dim, { x: cx, y: by - 1, z: cz });
+      if (!isReplaceableBlock(lower) || !isReplaceableBlock(upper)) continue;
+      if (!support || !support.isSolid) continue;
+
+      const usable = stands.some(([ox, oz]) => {
+        const sx = cx + ox;
+        const sz = cz + oz;
+        if (!isStandable(dim, sx, by, sz)) return false;
+        return hasLineOfSight(
+          dim,
+          { x: sx + 0.5, y: by, z: sz + 0.5 },
+          { x: cx + 0.5, y: by + 1, z: cz + 0.5 }
+        );
+      });
+      if (!usable) continue;
+      return pos;
+    }
+  }
+  return null;
+}
+
+function putCraftingTableBack(borya, state) {
+  const container = getBoryaContainer(borya);
+  if (container) addBagItem(borya, container, "minecraft:crafting_table", 1);
+  else {
+    try { borya.dimension.spawnItem(new ItemStack("minecraft:crafting_table", 1), borya.location); } catch {}
+  }
+  refreshBagSummary(borya, state);
+}
+
+function cancelCraftingOrder(borya, state, order) {
+  if (!order?.tablePos) return;
+  try {
+    const table = borya.dimension.getBlock(order.tablePos);
+    if (table && table.typeId === "minecraft:crafting_table") {
+      borya.dimension.setBlockType(order.tablePos, "minecraft:air");
+      try { borya.dimension.playSound("dig.wood", order.tablePos, { volume: 0.7, pitch: 1.0 }); } catch {}
+      putCraftingTableBack(borya, state);
+    }
+  } catch {}
+}
+
+function stepCraftingOrder(borya, state, order, tick) {
+  const dim = borya.dimension;
+  state.task = "craft_item";
+
+  if (tick - order.startedTick > 600) {
+    cancelCraftingOrder(borya, state, order);
+    say(borya, "craft_table_fail", { cooldownTicks: 300 });
+    finishOrder(borya, state, "idle");
+    return;
+  }
+
+  if (order.stage === "place") {
+    const spot = findCraftTableSpot(borya);
+    if (!spot) {
+      say(borya, "craft_no_room", { cooldownTicks: 300 });
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    showHeldItem(borya, "minecraft:crafting_table");
+    if (!placeBlockFromBag(borya, state, spot, "minecraft:crafting_table", true)) {
+      say(borya, "craft_table_fail", { cooldownTicks: 300 });
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    order.tablePos = spot;
+    order.stage = "go";
+    order.actionTick = tick;
+    flashAction(borya, 2, 20);
+    playSwingFeedback(borya, spot, "random.wood_click", 1.0);
+    say(borya, "craft_table_place", { cooldownTicks: 180 });
+    return;
+  }
+
+  if (!order.tablePos) {
+    finishOrder(borya, state, "idle");
+    return;
+  }
+
+  let table = null;
+  try { table = dim.getBlock(order.tablePos); } catch {}
+  if (!table || table.typeId !== "minecraft:crafting_table") {
+    say(borya, "craft_table_fail", { cooldownTicks: 300 });
+    finishOrder(borya, state, "idle");
+    return;
+  }
+
+  const tableCenter = {
+    x: order.tablePos.x + 0.5,
+    y: order.tablePos.y + 1,
+    z: order.tablePos.z + 0.5
+  };
+
+  if (order.stage === "go") {
+    // Walk to the table using the A* service when the way is blocked.
+    if (dist(borya.location, tableCenter) > 1.8) {
+      const waypoint = pathStepToward(borya, state, order.tablePos, tick, SCRIPT_COMMAND_SPEED);
+      if (!waypoint) {
+        trackStuck(borya, state, tick, tableCenter);
+        steerToward(borya, tableCenter, SCRIPT_COMMAND_SPEED);
+      }
+      return;
+    }
+    order.stage = "use";
+    order.actionTick = tick;
+    order.useCount = 0;
+    return;
+  }
+
+  if (order.stage === "use") {
+    // A real crafting session takes time: 40-60 ticks of hand work.
+    const useTicks = 50;
+    if (tick - order.actionTick < useTicks) {
+      if (tick - (order.swingTick ?? order.actionTick) >= SWING_INTERVAL) {
+        order.swingTick = tick;
+        order.useCount = (order.useCount || 0) + 1;
+        showHeldItem(borya, "minecraft:crafting_table");
+        flashAction(borya, 3, SWING_INTERVAL + 1);
+        playSwingFeedback(borya, order.tablePos, "random.wood_click", 1.0);
+      }
+      return;
+    }
+    order.stage = "craft";
+    order.actionTick = tick;
+    return;
+  }
+
+  if (order.stage === "craft") {
+    if (tick - order.actionTick < 15) return;
+    const owner = order.source === "gift" ? getOwnerPlayer(state) : null;
+    const ok = craftGoalAtTable(borya, state, order.itemId, owner);
+    if (ok) {
+      if (order.source === "gift") state.lastCraftGiftTick = tick;
+      say(borya, order.source === "gift" ? "craft_gift_player" : "crafted_item", {
+        vars: { item: formatItemName(order.itemId) },
+        cooldownTicks: 300
+      });
+    } else {
+      say(borya, "craft_table_fail", { cooldownTicks: 300 });
+    }
+    order.stage = "break";
+    order.actionTick = tick;
+    order.breakSwings = 0;
+    return;
+  }
+
+  if (order.stage === "break") {
+    // Physically break the table with repeated swings, then take it back.
+    if (tick - order.actionTick < SWING_INTERVAL) return;
+    order.actionTick = tick;
+    order.breakSwings = (order.breakSwings || 0) + 1;
+    flashAction(borya, 1, SWING_INTERVAL + 1);
+    playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
+    if (order.breakSwings < SWINGS_TO_BREAK) return;
+    try {
+      const finalTable = dim.getBlock(order.tablePos);
+      if (finalTable && finalTable.typeId === "minecraft:crafting_table") {
+        dim.setBlockType(order.tablePos, "minecraft:air");
+        try { dim.playSound("dig.wood", order.tablePos, { volume: 0.8, pitch: 1.0 }); } catch {}
+        putCraftingTableBack(borya, state);
+      }
+    } catch {}
+    finishOrder(borya, state, "idle");
