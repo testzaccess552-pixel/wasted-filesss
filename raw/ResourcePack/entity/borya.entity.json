@@ -19,9 +19,7 @@
         "face_curious": "textures/entity/face_curious"
       },
       "geometry": {
-        "default": "geometry.humanoid.custom",
-        "face": "geometry.borya_face",
-        "vein": "geometry.borya_vein"
+        "default": "geometry.borya"
       },
       "animations": {
         "look_at_target": "animation.humanoid.look_at_target.default",
@@ -60,16 +58,12 @@
           {
             "combat_swing": "variable.attack_time > 0"
           },
-          "eye_gaze",
-          "blink",
           "anger_emblem",
           "general"
         ]
       },
       "render_controllers": [
-        "controller.render.borya",
-        "controller.render.borya_face",
-        "controller.render.borya_vein"
+        "controller.render.borya"
       ],
       "enable_attachables": true,
       "spawn_egg": {

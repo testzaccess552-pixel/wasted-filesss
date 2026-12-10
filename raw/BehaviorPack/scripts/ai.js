@@ -695,6 +695,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   if (!same) {
     const tool = opts.toolKind ? equipToolForTask(borya, state, opts.toolKind) : null;
     const held = tool || opts.holdItem;
+    try { borya.triggerEvent('borya:set_manual'); } catch {}
     order.swing = { pos: { ...targetPos }, tick, count: 0, tool: held || state.gear.mainhand };
     if (held) showHeldItem(borya, held);
     flashAction(borya, 1, SWING_INTERVAL + 1);
@@ -1847,6 +1848,9 @@ function findCraftTableSpot(borya) {
       if(dx<0.8 && dz<0.8 && yOverlap) continue;
       return pos;
     }
+  }
+  if (typeof lastPlacementReason !== 'undefined') {
+    try { console.warn('[Borya craft] no spot; lastPlacementReason=' + lastPlacementReason); } catch {}
   }
   return null;
 }

@@ -1,4 +1,8 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+      targetPos = found.pos;
+      order.targetPos = targetPos;
+    }
+
     const centerTarget = { x: targetPos.x + 0.5, y: targetPos.y, z: targetPos.z + 0.5 };
     if (!approachTarget(borya, state, targetPos, tick)) {
       say(borya, "out_of_reach", { cooldownTicks: 600 });
@@ -245,7 +249,3 @@ export function tickBoryaFast(tick) {
         say(borya, "water_in", { cooldownTicks: 240 });
         applyKnockback(borya, 0, 0, 0, 0.16);
       }
-    }
-  } catch {}
-
-  if (state.activeOrder || state.sleeping) return;

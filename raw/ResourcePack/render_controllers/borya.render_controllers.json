@@ -19,40 +19,6 @@
       "textures": [
         "Array.skins[query.mark_variant]"
       ]
-    },
-    "controller.render.borya_face": {
-      "arrays": {
-        "textures": {
-          "Array.faces": [
-            "Texture.face_normal",
-            "Texture.face_blink",
-            "Texture.face_happy",
-            "Texture.face_angry",
-            "Texture.face_sleepy",
-            "Texture.face_curious"
-          ]
-        }
-      },
-      "geometry": "Geometry.face",
-      "materials": [
-        {
-          "*": "Material.default"
-        }
-      ],
-      "textures": [
-        "Array.faces[math.clamp(query.property('borya:expression'), 0, 5)]"
-      ]
-    },
-    "controller.render.borya_vein": {
-      "geometry": "Geometry.vein",
-      "materials": [
-        {
-          "*": "Material.default"
-        }
-      ],
-      "textures": [
-        "Texture.vein"
-      ]
     }
   }
 }

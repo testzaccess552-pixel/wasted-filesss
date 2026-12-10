@@ -173,15 +173,7 @@
           "probability": 0.02
         }
       },
-      "borya:ai_manual": {
-        "minecraft:behavior.look_at_player": {
-          "priority": 6,
-          "look_distance": 6,
-          "probability": 0.02,
-          "angle_of_view_vertical": 360,
-          "angle_of_view_horizontal": 360
-        }
-      },
+      "borya:ai_manual": {},
       "borya:combat_enabled": {
         "minecraft:attack": {
           "damage": 4
@@ -249,3 +241,11 @@
                 ]
               },
               "max_dist": 14.0
+            }
+          ]
+        }
+      },
+      "borya:combat_disabled": {},
+      "borya:avoid_creeper": {
+        "minecraft:behavior.avoid_mob_type": {
+          "priority": 5,

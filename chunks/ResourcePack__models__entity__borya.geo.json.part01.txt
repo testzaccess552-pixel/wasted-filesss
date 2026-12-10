@@ -1,0 +1,251 @@
+# ResourcePack/models/entity/borya.geo.json lines 1-250
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.borya",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 1.6,
+        "visible_bounds_height": 2.4,
+        "visible_bounds_offset": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "waist",
+          "parent": "root",
+          "pivot": [
+            0.0,
+            12.0,
+            0.0
+          ]
+        },
+        {
+          "name": "body",
+          "parent": "waist",
+          "pivot": [
+            0.0,
+            24.0,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4.0,
+                12.0,
+                -2.0
+              ],
+              "size": [
+                8.0,
+                12.0,
+                4.0
+              ],
+              "uv": [
+                16,
+                16
+              ]
+            },
+            {
+              "origin": [
+                -4.0,
+                12.0,
+                -2.0
+              ],
+              "size": [
+                8.0,
+                12.0,
+                4.0
+              ],
+              "uv": [
+                16,
+                32
+              ],
+              "inflate": 0.25
+            }
+          ]
+        },
+        {
+          "name": "head",
+          "parent": "body",
+          "pivot": [
+            0.0,
+            24.0,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -4.0,
+                24.0,
+                -4.0
+              ],
+              "size": [
+                8.0,
+                8.0,
+                8.0
+              ],
+              "uv": [
+                0,
+                0
+              ]
+            },
+            {
+              "origin": [
+                -4.0,
+                24.0,
+                -4.0
+              ],
+              "size": [
+                8.0,
+                8.0,
+                8.0
+              ],
+              "uv": [
+                32,
+                0
+              ],
+              "inflate": 0.5
+            }
+          ]
+        },
+        {
+          "name": "eye_whites",
+          "parent": "head",
+          "pivot": [
+            0.0,
+            27.5,
+            -4.05
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -2.5,
+                26.0,
+                -4.05
+              ],
+              "size": [
+                1.5,
+                2.0,
+                0.05
+              ],
+              "uv": [
+                40,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "pupil_left",
+          "parent": "head",
+          "pivot": [
+            -1.75,
+            27.0,
+            -4.12
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -2.0,
+                26.75,
+                -4.12
+              ],
+              "size": [
+                0.5,
+                0.5,
+                0.05
+              ],
+              "uv": [
+                42,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "pupil_right",
+          "parent": "head",
+          "pivot": [
+            1.75,
+            27.0,
+            -4.12
+          ],
+          "cubes": [
+            {
+              "origin": [
+                1.5,
+                26.75,
+                -4.12
+              ],
+              "size": [
+                0.5,
+                0.5,
+                0.05
+              ],
+              "uv": [
+                42,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "eyelid_left",
+          "parent": "head",
+          "pivot": [
+            -1.75,
+            28.0,
+            -4.19
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -2.55,
+                26.0,
+                -4.19
+              ],
+              "size": [
+                1.6,
+                2.1,
+                0.05
+              ],
+              "uv": [
+                40,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "eyelid_right",
+          "parent": "head",
+          "pivot": [
+            1.75,
+            28.0,
+            -4.19
+          ],
+          "cubes": [
+            {
+              "origin": [
+                0.95,
+                26.0,
+                -4.19
+              ],
+              "size": [
+                1.6,
+                2.1,
+                0.05
+              ],

@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+}
 
 export function feedBoryaFromBag(borya, state) {
   const container = getBoryaContainer(borya);
@@ -98,6 +99,9 @@ function findCraftTableSpot(borya) {
       if(dx<0.8 && dz<0.8 && yOverlap) continue;
       return pos;
     }
+  }
+  if (typeof lastPlacementReason !== 'undefined') {
+    try { console.warn('[Borya craft] no spot; lastPlacementReason=' + lastPlacementReason); } catch {}
   }
   return null;
 }
@@ -245,7 +249,3 @@ function stepCraftingOrder(borya, state, order, tick) {
       }
     } catch {}
     finishOrder(borya, state, "idle");
-    return;
-  }
-
-  finishOrder(borya, state, "idle");

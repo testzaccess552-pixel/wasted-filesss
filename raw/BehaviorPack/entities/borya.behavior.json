@@ -172,15 +172,7 @@
           "probability": 0.02
         }
       },
-      "borya:ai_manual": {
-        "minecraft:behavior.look_at_player": {
-          "priority": 6,
-          "look_distance": 6,
-          "probability": 0.02,
-          "angle_of_view_vertical": 360,
-          "angle_of_view_horizontal": 360
-        }
-      },
+      "borya:ai_manual": {},
       "borya:combat_enabled": {
         "minecraft:attack": {
           "damage": 4
@@ -370,12 +362,12 @@
         ]
       },
       "minecraft:lookat": {
-        "search_radius": 16,
+        "search_radius": 6,
         "set_target": false,
-        "max_head_y_rotation": 40,
+        "max_head_y_rotation": 35,
         "look_cooldown": [
-          1.2,
-          3.2
+          4.0,
+          8.0
         ],
         "filters": {
           "any_of": [

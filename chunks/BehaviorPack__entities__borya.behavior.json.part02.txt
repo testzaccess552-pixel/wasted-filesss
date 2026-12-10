@@ -1,12 +1,4 @@
 # BehaviorPack/entities/borya.behavior.json lines 251-500
-            }
-          ]
-        }
-      },
-      "borya:combat_disabled": {},
-      "borya:avoid_creeper": {
-        "minecraft:behavior.avoid_mob_type": {
-          "priority": 5,
           "max_dist": 6.0,
           "sprint_speed_multiplier": 1.35,
           "entity_types": [
@@ -121,12 +113,12 @@
         ]
       },
       "minecraft:lookat": {
-        "search_radius": 16,
+        "search_radius": 6,
         "set_target": false,
-        "max_head_y_rotation": 40,
+        "max_head_y_rotation": 35,
         "look_cooldown": [
-          1.2,
-          3.2
+          4.0,
+          8.0
         ],
         "filters": {
           "any_of": [
@@ -249,3 +241,11 @@
             "borya:ai_follow",
             "borya:ai_manual",
             "borya:ai_free",
+            "borya:ai_stay",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {

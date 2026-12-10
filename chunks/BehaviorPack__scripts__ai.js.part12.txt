@@ -1,4 +1,8 @@
-# BehaviorPack/scripts/ai.js lines 2751-2991
+# BehaviorPack/scripts/ai.js lines 2751-2995
+ * Watches the owner for long stretches of standing still (AFK) and tells
+ * Borya to keep watch.
+ */
+export function tickAfkWatch(borya, state, owner, tick) {
   if (!owner || !owner.isValid) return;
   if (tick % 5 !== 0) return;
 

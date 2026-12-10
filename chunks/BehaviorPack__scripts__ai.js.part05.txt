@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+    }
     return false;
   };
   if (!consumeItemFn(typeId, true)) return placementFail("no-item", typeId);
@@ -248,4 +249,3 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
     pathState.finder = new BaritonePathFinder(
       dim,
       borya.location,
-      (node) => {
