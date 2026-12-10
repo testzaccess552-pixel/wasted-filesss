@@ -1,4 +1,13 @@
-# BehaviorPack/scripts/ai.js lines 2751-2995
+# BehaviorPack/scripts/ai.js lines 2751-3000
+    expr = vibeState.expression;
+  }
+
+  vibeState.expression = expr;
+  state.expression = expr;
+  setPropertySafe(borya, "borya:expression", expr);
+}
+
+/**
  * Watches the owner for long stretches of standing still (AFK) and tells
  * Borya to keep watch.
  */
@@ -54,10 +63,9 @@ export function tickBoryaSlow(tick) {
   if (!borya) return;
   const owner = getOwnerPlayer(state);
   if (tick % 60 === 0) syncEquipmentVisual(borya, state);
-  pulseIdleBlink(borya, state, tick);
-
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
+  pulseIdleBlink(borya, state, tick);
 
   state.trustTicks += 20;
   state.borya.playTicks += 20;
@@ -241,6 +249,3 @@ export function recoverBorya(player, teleportToPlayer = true) {
     wasSleepingOrFainted
       ? "\u00A7a" + (LANG["mcfriend.wake"] || "Borya woke up and is beside you!")
       : "\u00A7aBorya is unstuck and following you!"
-  );
-  return true;
-}

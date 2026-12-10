@@ -474,6 +474,35 @@
           ]
         }
       }
+    },
+    "animation.borya.action_swing": {
+      "loop": false,
+      "animation_length": 0.3,
+      "bones": {
+        "rightArm": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                -90.0,
+                0.0,
+                0.0
+              ]
+            },
+            "0.15": [
+              -20.0,
+              0.0,
+              0.0
+            ],
+            "0.3": {
+              "post": [
+                -90.0,
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -1,4 +1,13 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+    try {
+      const finalTable = dim.getBlock(order.tablePos);
+      if (finalTable && finalTable.typeId === "minecraft:crafting_table") {
+        dim.setBlockType(order.tablePos, "minecraft:air");
+        try { dim.playSound("dig.wood", order.tablePos, { volume: 0.8, pitch: 1.0 }); } catch {}
+        putCraftingTableBack(borya, state);
+      }
+    } catch {}
+    finishOrder(borya, state, "idle");
     return;
   }
 
@@ -240,12 +249,3 @@ function stepActiveOrder(borya, state, tick) {
       // Lava safety check around ore
       const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
       for (const [dx, dy, dz] of dirs) {
-        try {
-          const adj = dim.getBlock({ x: found.pos.x + dx, y: found.pos.y + dy, z: found.pos.z + dz });
-          if (adj && adj.typeId.includes("lava")) {
-            say(borya, "mine_ore_lava_near", { vars: { ore: ORE_BLOCKS[found.block.typeId].name, where: "right beside it" } });
-            finishOrder(borya, state, "idle");
-            return;
-          }
-        } catch {}
-      }

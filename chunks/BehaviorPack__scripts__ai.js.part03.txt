@@ -242,10 +242,10 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
 /**
  * Breaks a blocking block in front of Borya so he can squeeze through.
  */
+const stuckBreakSwings = new Map();
 function tryBreakAround(borya, state, tick, targetPos) {
   if (state.fainted || state.sleeping) return false;
   if (tick - stuckTracker.lastBreakTick < 10) return false;
 
   const loc = borya.location;
   const dim = borya.dimension;
-  let dx = 0;

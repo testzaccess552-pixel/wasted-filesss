@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+        if ((!far2 || (!far2.isSolid && !far2.isLiquid)) && (!floorFarBelow || (!floorFarBelow.isSolid && !floorFarBelow.isLiquid))) {
+          gapDeep = true;
+        }
+        break;
+      }
+    }
+
+    if (obstacleAhead) {
       // One-block step: hop cleanly while grounded.
       if (canJump) shouldJump = true;
     } else if (wallAhead) {
@@ -241,11 +249,3 @@ export function handleBoryaDroppedItems(borya, state, tick) {
     } else if (res.perm.category === "axe") {
       say(borya, "gift_axe_thanks", { cooldownTicks: 60 });
     } else if (res.perm.category === "sword" || res.perm.category === "armor" || res.perm.category === "bow" || res.perm.category === "shield") {
-      say(borya, "fight_gear_got", { cooldownTicks: 60 });
-    } else {
-      const reaction = giftReaction(typeId);
-      say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 80 });
-    }
-    state.meters.relationship = clampMeter(state.meters.relationship + 0.25);
-    saveState();
-  }

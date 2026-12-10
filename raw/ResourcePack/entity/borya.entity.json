@@ -31,7 +31,8 @@
         "expression_angry": "animation.borya.expression_angry",
         "expression_sleepy": "animation.borya.expression_sleepy",
         "expression_curious": "animation.borya.expression_curious",
-        "general": "controller.animation.borya.general"
+        "general": "controller.animation.borya.general",
+        "glance": "animation.borya.glance"
       },
       "scripts": {
         "scale": "0.94",
@@ -40,6 +41,7 @@
         ],
         "animate": [
           "look_at_target",
+          "glance",
           "player_motion",
           {
             "crouch": "query.is_sneaking"

@@ -1,4 +1,13 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+        try {
+          const adj = dim.getBlock({ x: found.pos.x + dx, y: found.pos.y + dy, z: found.pos.z + dz });
+          if (adj && adj.typeId.includes("lava")) {
+            say(borya, "mine_ore_lava_near", { vars: { ore: ORE_BLOCKS[found.block.typeId].name, where: "right beside it" } });
+            finishOrder(borya, state, "idle");
+            return;
+          }
+        } catch {}
+      }
       targetPos = found.pos;
       order.targetPos = targetPos;
     }
@@ -240,12 +249,3 @@ export function tickBoryaFast(tick) {
     if (blk && blk.typeId.includes("water")) {
       if (state.fainted) {
         sayText(borya, LANG["mcfriend.faint.water"] || "Borya fainted in the water! Pull him out or he will drown!", {
-          mad: true,
-          cooldownKey: "faint_water",
-          cooldownTicks: 100
-        });
-        borya.applyDamage(1);
-      } else {
-        say(borya, "water_in", { cooldownTicks: 240 });
-        applyKnockback(borya, 0, 0, 0, 0.16);
-      }

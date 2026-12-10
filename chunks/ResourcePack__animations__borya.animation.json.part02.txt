@@ -1,4 +1,4 @@
-# ResourcePack/animations/borya.animation.json lines 251-479
+# ResourcePack/animations/borya.animation.json lines 251-500
           ]
         }
       }
@@ -225,6 +225,27 @@
           ]
         }
       }
-    }
-  }
-}
+    },
+    "animation.borya.action_swing": {
+      "loop": false,
+      "animation_length": 0.3,
+      "bones": {
+        "rightArm": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                -90.0,
+                0.0,
+                0.0
+              ]
+            },
+            "0.15": [
+              -20.0,
+              0.0,
+              0.0
+            ],
+            "0.3": {
+              "post": [
+                -90.0,
+                0.0,
+                0.0

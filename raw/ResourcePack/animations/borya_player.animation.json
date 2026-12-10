@@ -20,9 +20,9 @@
         },
         "rightArm": {
           "rotation": [
-            "-math.cos(query.modified_distance_moved * 38.17) * 42.0 * math.clamp(math.max(query.modified_move_speed, query.ground_speed) * 2.5, 0.0, 1.0) * (query.property('borya:action') > 0.5 ? 0 : 1) + math.sin(query.life_time * 76.776) * 2.865",
+            "-math.cos(query.modified_distance_moved * 38.17) * 42.0 * math.clamp(math.max(query.modified_move_speed, query.ground_speed) * 2.5, 0.0, 1.0) * (query.property('borya:action') > 0.5 ? 0 : 1) + math.sin(query.life_time * 76.776) * 2.865 * (query.property('borya:action') > 0.5 ? 0 : 1)",
             0,
-            "math.cos(query.life_time * 103.2) * 2.865 + 2.865"
+            "(math.cos(query.life_time * 103.2) * 2.865 + 2.865) * (query.property('borya:action') > 0.5 ? 0 : 1)"
           ]
         },
         "leftArm": {

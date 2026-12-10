@@ -741,6 +741,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
 /**
  * Breaks a blocking block in front of Borya so he can squeeze through.
  */
+const stuckBreakSwings = new Map();
 function tryBreakAround(borya, state, tick, targetPos) {
   if (state.fainted || state.sleeping) return false;
   if (tick - stuckTracker.lastBreakTick < 10) return false;
@@ -790,6 +791,13 @@ function tryBreakAround(borya, state, tick, targetPos) {
     try {
       const blk = dim.getBlock(p);
       if (!blk || !isBreakableByBorya(blk.typeId)) continue;
+      const key = Math.floor(p.x) + ',' + Math.floor(p.y) + ',' + Math.floor(p.z);
+      const sw = (stuckBreakSwings.get(key) || 0) + 1;
+      stuckBreakSwings.set(key, sw);
+      flashAction(borya, 1, SWING_INTERVAL + 1);
+      playSwingFeedback(borya, p, 'dig.stone', 1.0);
+      if (sw < SWINGS_TO_BREAK) continue;
+      stuckBreakSwings.delete(key);
       if (breakBlockAt(borya, state, p, state.activeOrder)) broken += 1;
     } catch {}
   }
@@ -1896,6 +1904,7 @@ function stepCraftingOrder(borya, state, order, tick) {
     }
     showHeldItem(borya, "minecraft:crafting_table");
     if (!placeBlockFromBag(borya, state, spot, "minecraft:crafting_table", true)) {
+      sayText(borya, "Placement failed: " + lastPlacementReason, { cooldownKey: "craft_place_fail" });
       say(borya, "craft_table_fail", { cooldownTicks: 300 });
       finishOrder(borya, state, "idle");
       return;
@@ -2803,10 +2812,9 @@ export function tickBoryaSlow(tick) {
   if (!borya) return;
   const owner = getOwnerPlayer(state);
   if (tick % 60 === 0) syncEquipmentVisual(borya, state);
-  pulseIdleBlink(borya, state, tick);
-
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
+  pulseIdleBlink(borya, state, tick);
 
   state.trustTicks += 20;
   state.borya.playTicks += 20;

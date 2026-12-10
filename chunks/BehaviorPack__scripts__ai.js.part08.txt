@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+      say(borya, "fight_gear_got", { cooldownTicks: 60 });
+    } else {
+      const reaction = giftReaction(typeId);
+      say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 80 });
+    }
+    state.meters.relationship = clampMeter(state.meters.relationship + 0.25);
+    saveState();
+  }
 }
 
 export function feedBoryaFromBag(borya, state) {
@@ -147,6 +155,7 @@ function stepCraftingOrder(borya, state, order, tick) {
     }
     showHeldItem(borya, "minecraft:crafting_table");
     if (!placeBlockFromBag(borya, state, spot, "minecraft:crafting_table", true)) {
+      sayText(borya, "Placement failed: " + lastPlacementReason, { cooldownKey: "craft_place_fail" });
       say(borya, "craft_table_fail", { cooldownTicks: 300 });
       finishOrder(borya, state, "idle");
       return;
@@ -240,12 +249,3 @@ function stepCraftingOrder(borya, state, order, tick) {
     flashAction(borya, 1, SWING_INTERVAL + 1);
     playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
     if (order.breakSwings < SWINGS_TO_BREAK) return;
-    try {
-      const finalTable = dim.getBlock(order.tablePos);
-      if (finalTable && finalTable.typeId === "minecraft:crafting_table") {
-        dim.setBlockType(order.tablePos, "minecraft:air");
-        try { dim.playSound("dig.wood", order.tablePos, { volume: 0.8, pitch: 1.0 }); } catch {}
-        putCraftingTableBack(borya, state);
-      }
-    } catch {}
-    finishOrder(borya, state, "idle");

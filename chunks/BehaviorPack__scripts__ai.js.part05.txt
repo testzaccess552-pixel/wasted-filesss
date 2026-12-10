@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+    for (let i = 0; i < container.size; i++) {
+      const it = container.getItem(i);
+      if (!it || it.typeId !== tid) continue;
+      if (dryRun) return true;
+      if (it.amount <= 1) container.setItem(i, undefined);
+      else { it.amount -= 1; container.setItem(i, it); }
+      refreshBagSummary(borya, state);
+      return true;
     }
     return false;
   };
@@ -241,11 +249,3 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
     return false;
   }
 
-  const key = posKey(targetPos);
-  if (pathState.targetKey !== key || !pathState.path) {
-    pathState.targetKey = key;
-    pathState.path = null;
-    pathState.index = 0;
-    pathState.finder = new BaritonePathFinder(
-      dim,
-      borya.location,

@@ -1,4 +1,13 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+          mad: true,
+          cooldownKey: "faint_water",
+          cooldownTicks: 100
+        });
+        borya.applyDamage(1);
+      } else {
+        say(borya, "water_in", { cooldownTicks: 240 });
+        applyKnockback(borya, 0, 0, 0, 0.16);
+      }
     }
   } catch {}
 
@@ -240,12 +249,3 @@ export function tickAmbience(borya, state, tick) {
 
   if (expr !== EXPRESSION_BLINK && expressionHold > 0) {
     expressionHold -= 20;
-    expr = vibeState.expression;
-  }
-
-  vibeState.expression = expr;
-  state.expression = expr;
-  setPropertySafe(borya, "borya:expression", expr);
-}
-
-/**

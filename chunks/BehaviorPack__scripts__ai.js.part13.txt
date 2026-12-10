@@ -1,0 +1,4 @@
+# BehaviorPack/scripts/ai.js lines 3001-3003
+  );
+  return true;
+}
