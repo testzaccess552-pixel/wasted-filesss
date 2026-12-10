@@ -1,0 +1,191 @@
+# BehaviorPack/entities/borya.behavior.json lines 501-690
+            "borya:ai_stay",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_standing",
+            "borya:ai_command",
+            "borya:speed_command"
+          ]
+        }
+      },
+      "borya:set_stay": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_standing",
+            "borya:pose_sleeping",
+            "borya:pose_fainted",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_free",
+            "borya:ai_command",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:speed_command",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_sitting",
+            "borya:ai_stay"
+          ]
+        }
+      },
+      "borya:set_sleep": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_standing",
+            "borya:pose_sitting",
+            "borya:pose_fainted",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_free",
+            "borya:ai_command",
+            "borya:combat_enabled",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:speed_command",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_sleeping",
+            "borya:ai_stay",
+            "borya:combat_disabled"
+          ]
+        }
+      },
+      "borya:set_faint": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_standing",
+            "borya:pose_sitting",
+            "borya:pose_sleeping",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_free",
+            "borya:ai_command",
+            "borya:combat_enabled",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:speed_command",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_fainted",
+            "borya:ai_stay",
+            "borya:combat_disabled"
+          ]
+        }
+      },
+      "borya:set_sprint": {
+        "add": {
+          "component_groups": [
+            "borya:speed_sprint"
+          ]
+        }
+      },
+      "borya:clear_sprint": {
+        "remove": {
+          "component_groups": [
+            "borya:speed_sprint"
+          ]
+        }
+      },
+      "borya:set_tired": {
+        "remove": {
+          "component_groups": [
+            "borya:speed_sprint",
+            "borya:speed_command"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:speed_tired"
+          ]
+        }
+      },
+      "borya:clear_tired": {
+        "remove": {
+          "component_groups": [
+            "borya:speed_tired"
+          ]
+        }
+      },
+      "borya:set_speed_walk": {
+        "remove": {
+          "component_groups": [
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pace_walk"
+          ]
+        }
+      },
+      "borya:set_speed_jog": {
+        "remove": {
+          "component_groups": [
+            "borya:pace_walk"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pace_jog"
+          ]
+        }
+      },
+      "borya:enable_combat": {
+        "remove": {
+          "component_groups": [
+            "borya:combat_disabled"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:combat_enabled"
+          ]
+        }
+      },
+      "borya:disable_combat": {
+        "remove": {
+          "component_groups": [
+            "borya:combat_enabled"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:combat_disabled"
+          ]
+        }
+      },
+      "borya:allow_creeper": {
+        "remove": {
+          "component_groups": [
+            "borya:avoid_creeper"
+          ]
+        }
+      },
+      "borya:avoid_creeper": {
+        "add": {
+          "component_groups": [
+            "borya:avoid_creeper"
+          ]
+        }
+      }
+    }
+  }
+}

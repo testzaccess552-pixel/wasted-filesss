@@ -1,26 +1,42 @@
-# BehaviorPack/manifest.json lines 1-36
+# BehaviorPack/manifest.json lines 1-52
 {
   "format_version": 2,
   "header": {
     "name": "BoryaEN BP",
     "description": "Borya Russian mod , Imported into english and modified into bedrock (v1.0.7 upgrade)",
     "uuid": "f3f96512-0b5a-45cb-9971-4e7831bf5364",
-    "version": [1, 0, 8],
-    "min_engine_version": [1, 26, 66]
+    "version": [
+      1,
+      0,
+      10
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      66
+    ]
   },
   "modules": [
     {
       "description": "BoryaEN Data",
       "type": "data",
       "uuid": "242b02df-36ad-4bad-8f2e-f72197babc5e",
-      "version": [1, 0, 8]
+      "version": [
+        1,
+        0,
+        10
+      ]
     },
     {
       "description": "BoryaEN Script Engine",
       "type": "script",
       "language": "javascript",
       "uuid": "29e8b099-0d03-47ac-8da3-2947069842af",
-      "version": [1, 0, 8],
+      "version": [
+        1,
+        0,
+        10
+      ],
       "entry": "scripts/main.js"
     }
   ],

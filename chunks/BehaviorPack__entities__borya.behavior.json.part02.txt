@@ -1,4 +1,100 @@
-# BehaviorPack/entities/borya.behavior.json lines 251-378
+# BehaviorPack/entities/borya.behavior.json lines 251-500
+            }
+          ]
+        }
+      },
+      "borya:combat_disabled": {},
+      "borya:avoid_creeper": {
+        "minecraft:behavior.avoid_mob_type": {
+          "priority": 5,
+          "max_dist": 6.0,
+          "sprint_speed_multiplier": 1.35,
+          "entity_types": [
+            {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "creeper"
+              },
+              "max_dist": 6.0
+            }
+          ]
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "borya",
+          "cat",
+          "companion",
+          "mob"
+        ]
+      },
+      "minecraft:nameable": {
+        "always_show": true,
+        "allow_name_tag_renaming": false
+      },
+      "minecraft:tameable": {
+        "probability": 1.0,
+        "tame_event": {
+          "event": "borya:on_tame",
+          "target": "self"
+        }
+      },
+      "minecraft:persistent": {},
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:movement": {
+        "value": 0.27
+      },
+      "minecraft:equippable": {
+        "slots": [
+          "mainhand",
+          "offhand",
+          "head",
+          "chest",
+          "legs",
+          "feet"
+        ]
+      },
+      "minecraft:behavior.equip_item": {
+        "priority": 2
+      },
+      "minecraft:equipment": {
+        "table": "loot_tables/entities/borya_equipment.json"
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.75
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": true,
+        "is_pushable_by_piston": true
+      },
+      "minecraft:navigation.walk": {
+        "can_path_over_water": true,
+        "avoid_water": true,
+        "avoid_damage_blocks": true,
+        "can_open_doors": true,
+        "can_pass_doors": true,
+        "can_walk": true,
+        "can_swim": true,
+        "can_jump": true,
+        "can_sink": false,
+        "can_path_from_air": true
+      },
+      "minecraft:movement.basic": {
+        "max_turn": 180.0
+      },
+      "minecraft:variable_max_auto_step": {
+        "base_value": 1.0,
+        "controlled_value": 1.0,
+        "jump_prevented_value": 1.0
+      },
       "minecraft:jump.static": {
         "jump_power": 0.38
       },
@@ -28,11 +124,22 @@
         "search_radius": 16,
         "set_target": false,
         "max_head_y_rotation": 40,
-        "look_cooldown": [1.2, 3.2],
+        "look_cooldown": [
+          1.2,
+          3.2
+        ],
         "filters": {
           "any_of": [
-            { "test": "is_family", "subject": "other", "value": "player" },
-            { "test": "is_family", "subject": "other", "value": "mob" }
+            {
+              "test": "is_family",
+              "subject": "other",
+              "value": "player"
+            },
+            {
+              "test": "is_family",
+              "subject": "other",
+              "value": "mob"
+            }
           ]
         }
       },
@@ -45,85 +152,100 @@
       },
       "minecraft:behavior.random_look_around": {
         "priority": 9,
-        "look_time": [1.5, 3.5],
-        "max_angle_x": 25,
-        "max_angle_y": 45
+        "look_time": [
+          1.0,
+          2.2
+        ],
+        "max_angle_x": 45,
+        "max_angle_y": 70,
+        "probability": 0.8
       }
     },
     "events": {
       "minecraft:entity_spawned": {
         "add": {
-          "component_groups": [ "borya:pose_standing", "borya:ai_follow", "borya:combat_disabled", "borya:avoid_creeper" ]
+          "component_groups": [
+            "borya:pose_standing",
+            "borya:ai_follow",
+            "borya:combat_disabled",
+            "borya:avoid_creeper"
+          ]
         }
       },
       "borya:on_tame": {
         "add": {
-          "component_groups": [ "borya:tamed" ]
+          "component_groups": [
+            "borya:tamed"
+          ]
         }
       },
       "borya:set_follow": {
-        "remove": { "component_groups": [ "borya:pose_sitting", "borya:pose_sleeping", "borya:pose_fainted", "borya:ai_free", "borya:ai_command", "borya:ai_stay", "borya:ai_manual", "borya:speed_tired", "borya:speed_sprint", "borya:speed_command", "borya:pace_walk", "borya:pace_jog" ] },
-        "add": { "component_groups": [ "borya:tamed", "borya:pose_standing", "borya:ai_follow" ] }
+        "remove": {
+          "component_groups": [
+            "borya:pose_sitting",
+            "borya:pose_sleeping",
+            "borya:pose_fainted",
+            "borya:ai_free",
+            "borya:ai_command",
+            "borya:ai_stay",
+            "borya:ai_manual",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:speed_command",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:tamed",
+            "borya:pose_standing",
+            "borya:ai_follow"
+          ]
+        }
       },
       "borya:set_manual": {
-        "remove": { "component_groups": [ "borya:ai_follow" ] },
-        "add": { "component_groups": [ "borya:ai_manual" ] }
+        "remove": {
+          "component_groups": [
+            "borya:ai_follow"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:ai_manual"
+          ]
+        }
       },
       "borya:set_free": {
-        "remove": { "component_groups": [ "borya:pose_sitting", "borya:pose_sleeping", "borya:pose_fainted", "borya:ai_follow", "borya:ai_manual", "borya:ai_command", "borya:ai_stay", "borya:speed_tired", "borya:speed_sprint", "borya:speed_command", "borya:pace_walk", "borya:pace_jog" ] },
-        "add": { "component_groups": [ "borya:pose_standing", "borya:ai_free" ] }
+        "remove": {
+          "component_groups": [
+            "borya:pose_sitting",
+            "borya:pose_sleeping",
+            "borya:pose_fainted",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_command",
+            "borya:ai_stay",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:speed_command",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_standing",
+            "borya:ai_free"
+          ]
+        }
       },
       "borya:set_command": {
-        "remove": { "component_groups": [ "borya:pose_sitting", "borya:pose_sleeping", "borya:pose_fainted", "borya:ai_follow", "borya:ai_manual", "borya:ai_free", "borya:ai_stay", "borya:speed_tired", "borya:speed_sprint", "borya:pace_walk", "borya:pace_jog" ] },
-        "add": { "component_groups": [ "borya:pose_standing", "borya:ai_command", "borya:speed_command" ] }
-      },
-      "borya:set_stay": {
-        "remove": { "component_groups": [ "borya:pose_standing", "borya:pose_sleeping", "borya:pose_fainted", "borya:ai_follow", "borya:ai_manual", "borya:ai_free", "borya:ai_command", "borya:speed_tired", "borya:speed_sprint", "borya:speed_command", "borya:pace_walk", "borya:pace_jog" ] },
-        "add": { "component_groups": [ "borya:pose_sitting", "borya:ai_stay" ] }
-      },
-      "borya:set_sleep": {
-        "remove": { "component_groups": [ "borya:pose_standing", "borya:pose_sitting", "borya:pose_fainted", "borya:ai_follow", "borya:ai_manual", "borya:ai_free", "borya:ai_command", "borya:combat_enabled", "borya:speed_tired", "borya:speed_sprint", "borya:speed_command", "borya:pace_walk", "borya:pace_jog" ] },
-        "add": { "component_groups": [ "borya:pose_sleeping", "borya:ai_stay", "borya:combat_disabled" ] }
-      },
-      "borya:set_faint": {
-        "remove": { "component_groups": [ "borya:pose_standing", "borya:pose_sitting", "borya:pose_sleeping", "borya:ai_follow", "borya:ai_manual", "borya:ai_free", "borya:ai_command", "borya:combat_enabled", "borya:speed_tired", "borya:speed_sprint", "borya:speed_command", "borya:pace_walk", "borya:pace_jog" ] },
-        "add": { "component_groups": [ "borya:pose_fainted", "borya:ai_stay", "borya:combat_disabled" ] }
-      },
-      "borya:set_sprint": {
-        "add": { "component_groups": [ "borya:speed_sprint" ] }
-      },
-      "borya:clear_sprint": {
-        "remove": { "component_groups": [ "borya:speed_sprint" ] }
-      },
-      "borya:set_tired": {
-        "remove": { "component_groups": [ "borya:speed_sprint", "borya:speed_command" ] },
-        "add": { "component_groups": [ "borya:speed_tired" ] }
-      },
-      "borya:clear_tired": {
-        "remove": { "component_groups": [ "borya:speed_tired" ] }
-      },
-      "borya:set_speed_walk": {
-        "remove": { "component_groups": [ "borya:pace_jog" ] },
-        "add": { "component_groups": [ "borya:pace_walk" ] }
-      },
-      "borya:set_speed_jog": {
-        "remove": { "component_groups": [ "borya:pace_walk" ] },
-        "add": { "component_groups": [ "borya:pace_jog" ] }
-      },
-      "borya:enable_combat": {
-        "remove": { "component_groups": [ "borya:combat_disabled" ] },
-        "add": { "component_groups": [ "borya:combat_enabled" ] }
-      },
-      "borya:disable_combat": {
-        "remove": { "component_groups": [ "borya:combat_enabled" ] },
-        "add": { "component_groups": [ "borya:combat_disabled" ] }
-      },
-      "borya:allow_creeper": {
-        "remove": { "component_groups": [ "borya:avoid_creeper" ] }
-      },
-      "borya:avoid_creeper": {
-        "add": { "component_groups": [ "borya:avoid_creeper" ] }
-      }
-    }
-  }
-}
+        "remove": {
+          "component_groups": [
+            "borya:pose_sitting",
+            "borya:pose_sleeping",
+            "borya:pose_fainted",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_free",

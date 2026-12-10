@@ -1,8 +1,4 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
-    return;
-  }
-
-  finishOrder(borya, state, "idle");
 }
 
 function stepActiveOrder(borya, state, tick) {
@@ -249,3 +245,7 @@ function stepActiveOrder(borya, state, tick) {
           }
         } catch {}
       }
+      targetPos = found.pos;
+      order.targetPos = targetPos;
+    }
+

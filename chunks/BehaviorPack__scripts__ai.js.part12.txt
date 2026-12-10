@@ -1,8 +1,4 @@
-# BehaviorPack/scripts/ai.js lines 2751-2977
- * Watches the owner for long stretches of standing still (AFK) and tells
- * Borya to keep watch.
- */
-export function tickAfkWatch(borya, state, owner, tick) {
+# BehaviorPack/scripts/ai.js lines 2751-2991
   if (!owner || !owner.isValid) return;
   if (tick % 5 !== 0) return;
 
@@ -30,6 +26,23 @@ export function tickAfkWatch(borya, state, owner, tick) {
   }
 }
 
+let nextIdleBlinkTick = 0;
+function pulseIdleBlink(borya, state, tick) {
+  if (tick < nextIdleBlinkTick) return;
+  let cur = 0;
+  try { cur = borya.getProperty('borya:expression') || 0; } catch { return; }
+  if (cur !== 0) { nextIdleBlinkTick = tick + 20; return; }
+  try { borya.setProperty('borya:expression', 1); } catch { return; }
+  nextIdleBlinkTick = tick + 70 + Math.floor(Math.random() * 30); // 3.5-5s
+  system.runTimeout(() => {
+    try {
+      if (borya && borya.isValid && (borya.getProperty('borya:expression') || 0) === 1) {
+        borya.setProperty('borya:expression', 0);
+      }
+    } catch {}
+  }, 3);
+}
+
 export function tickBoryaSlow(tick) {
   const state = getState();
   if (state.leftForever) return;
@@ -37,6 +50,7 @@ export function tickBoryaSlow(tick) {
   if (!borya) return;
   const owner = getOwnerPlayer(state);
   if (tick % 60 === 0) syncEquipmentVisual(borya, state);
+  pulseIdleBlink(borya, state, tick);
 
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);

@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
+        const c = { x: node.x + 0.5, y: node.y + 0.5, z: node.z + 0.5 };
         return dist(c, center) <= REACH_APPROACH;
       },
       { goalPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z }, allowParkour: true }
@@ -248,4 +249,3 @@ export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
 
     if (obstacleAhead) {
       // One-block step: hop cleanly while grounded.
-      if (canJump) shouldJump = true;

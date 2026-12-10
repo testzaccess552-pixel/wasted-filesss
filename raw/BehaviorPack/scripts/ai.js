@@ -720,6 +720,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   if (tick - swing.tick < SWING_INTERVAL) return false;
   swing.tick = tick;
   swing.count += 1;
+  try { borya.lookAt({ x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 }); } catch {}
   flashAction(borya, 1, SWING_INTERVAL + 1);
   playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
 
@@ -1824,31 +1825,26 @@ function findCraftTableSpot(borya) {
   const bx = Math.floor(loc.x);
   const by = Math.floor(loc.y);
   const bz = Math.floor(loc.z);
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-  const stands = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-
-  for (const radius of [1, 2]) {
-    for (const [dx, dz] of dirs) {
-      const cx = bx + dx * radius;
-      const cz = bz + dz * radius;
-      const pos = { x: cx, y: by, z: cz };
-      const lower = getBlockSafe(dim, pos);
-      const upper = getBlockSafe(dim, { x: cx, y: by + 1, z: cz });
-      const support = getBlockSafe(dim, { x: cx, y: by - 1, z: cz });
-      if (!isReplaceableBlock(lower) || !isReplaceableBlock(upper)) continue;
-      if (!support || !support.isSolid) continue;
-
-      const usable = stands.some(([ox, oz]) => {
-        const sx = cx + ox;
-        const sz = cz + oz;
-        if (!isStandable(dim, sx, by, sz)) return false;
-        return hasLineOfSight(
-          dim,
-          { x: sx + 0.5, y: by, z: sz + 0.5 },
-          { x: cx + 0.5, y: by + 1, z: cz + 0.5 }
-        );
-      });
-      if (!usable) continue;
+  const rings = [];
+  for (let radius = 1.2; radius <= 3.0; radius += 0.4) {
+    for (let a = 0; a < 360; a += 12) {
+      rings.push([bx + Math.round(Math.cos(a * Math.PI / 180) * radius),
+                  bz + Math.round(Math.sin(a * Math.PI / 180) * radius)]);
+    }
+  }
+  for (const [cx,cz] of rings) {
+    for (const dy of [-1,0,1]) {
+      const pos={x:cx,y:by+dy,z:cz};
+      const lower=getBlockSafe(dim,pos);
+      const upper=getBlockSafe(dim,{x:cx,y:by+dy+1,z:cz});
+      const support=getBlockSafe(dim,{x:cx,y:by+dy-1,z:cz});
+      if(!isReplaceableBlock(lower) || !isReplaceableBlock(upper)) continue;
+      if(!support || !support.isSolid) continue;
+      const center={x:cx+0.5,y:by+dy+0.5,z:cz+0.5};
+      // AABB overlap check: Borya is 0.6 x 1.8
+      const dx=Math.abs(loc.x-center.x), dz=Math.abs(loc.z-center.z);
+      const yOverlap = loc.y < (by+dy+1) && (loc.y+1.8) > (by+dy);
+      if(dx<0.8 && dz<0.8 && yOverlap) continue;
       return pos;
     }
   }
@@ -1903,7 +1899,7 @@ function stepCraftingOrder(borya, state, order, tick) {
     order.tablePos = spot;
     order.stage = "go";
     order.actionTick = tick;
-    flashAction(borya, 2, 20);
+    flashAction(borya, 2, 7);
     playSwingFeedback(borya, spot, "random.wood_click", 1.0);
     say(borya, "craft_table_place", { cooldownTicks: 180 });
     return;
@@ -2779,6 +2775,23 @@ export function tickAfkWatch(borya, state, owner, tick) {
   }
 }
 
+let nextIdleBlinkTick = 0;
+function pulseIdleBlink(borya, state, tick) {
+  if (tick < nextIdleBlinkTick) return;
+  let cur = 0;
+  try { cur = borya.getProperty('borya:expression') || 0; } catch { return; }
+  if (cur !== 0) { nextIdleBlinkTick = tick + 20; return; }
+  try { borya.setProperty('borya:expression', 1); } catch { return; }
+  nextIdleBlinkTick = tick + 70 + Math.floor(Math.random() * 30); // 3.5-5s
+  system.runTimeout(() => {
+    try {
+      if (borya && borya.isValid && (borya.getProperty('borya:expression') || 0) === 1) {
+        borya.setProperty('borya:expression', 0);
+      }
+    } catch {}
+  }, 3);
+}
+
 export function tickBoryaSlow(tick) {
   const state = getState();
   if (state.leftForever) return;
@@ -2786,6 +2799,7 @@ export function tickBoryaSlow(tick) {
   if (!borya) return;
   const owner = getOwnerPlayer(state);
   if (tick % 60 === 0) syncEquipmentVisual(borya, state);
+  pulseIdleBlink(borya, state, tick);
 
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);

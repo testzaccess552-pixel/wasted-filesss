@@ -3,12 +3,13 @@
     {
       "path": "BehaviorPack/entities/borya.behavior.json",
       "kind": "text",
-      "bytes": 13177,
-      "lines": 378,
+      "bytes": 16809,
+      "lines": 690,
       "raw": "raw/BehaviorPack/entities/borya.behavior.json",
       "chunks": [
         "chunks/BehaviorPack__entities__borya.behavior.json.part01.txt",
-        "chunks/BehaviorPack__entities__borya.behavior.json.part02.txt"
+        "chunks/BehaviorPack__entities__borya.behavior.json.part02.txt",
+        "chunks/BehaviorPack__entities__borya.behavior.json.part03.txt"
       ]
     },
     {
@@ -42,8 +43,8 @@
     {
       "path": "BehaviorPack/manifest.json",
       "kind": "text",
-      "bytes": 883,
-      "lines": 36,
+      "bytes": 998,
+      "lines": 52,
       "raw": "raw/BehaviorPack/manifest.json",
       "chunks": [
         "chunks/BehaviorPack__manifest.json.part01.txt"
@@ -70,8 +71,8 @@
     {
       "path": "BehaviorPack/scripts/ai.js",
       "kind": "text",
-      "bytes": 102470,
-      "lines": 2977,
+      "bytes": 103154,
+      "lines": 2991,
       "raw": "raw/BehaviorPack/scripts/ai.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ai.js.part01.txt",
@@ -172,8 +173,8 @@
     {
       "path": "ResourcePack/animation_controllers/borya.animation_controllers.json",
       "kind": "text",
-      "bytes": 3479,
-      "lines": 113,
+      "bytes": 4051,
+      "lines": 157,
       "raw": "raw/ResourcePack/animation_controllers/borya.animation_controllers.json",
       "chunks": [
         "chunks/ResourcePack__animation_controllers__borya.animation_controllers.json.part01.txt"
@@ -182,8 +183,8 @@
     {
       "path": "ResourcePack/animations/borya.animation.json",
       "kind": "text",
-      "bytes": 9186,
-      "lines": 316,
+      "bytes": 9337,
+      "lines": 479,
       "raw": "raw/ResourcePack/animations/borya.animation.json",
       "chunks": [
         "chunks/ResourcePack__animations__borya.animation.json.part01.txt",
@@ -193,7 +194,7 @@
     {
       "path": "ResourcePack/animations/borya_player.animation.json",
       "kind": "text",
-      "bytes": 1353,
+      "bytes": 1402,
       "lines": 38,
       "raw": "raw/ResourcePack/animations/borya_player.animation.json",
       "chunks": [
@@ -203,8 +204,8 @@
     {
       "path": "ResourcePack/entity/borya.entity.json",
       "kind": "text",
-      "bytes": 2400,
-      "lines": 71,
+      "bytes": 2698,
+      "lines": 81,
       "raw": "raw/ResourcePack/entity/borya.entity.json",
       "chunks": [
         "chunks/ResourcePack__entity__borya.entity.json.part01.txt"
@@ -213,8 +214,8 @@
     {
       "path": "ResourcePack/manifest.json",
       "kind": "text",
-      "bytes": 476,
-      "lines": 18,
+      "bytes": 558,
+      "lines": 30,
       "raw": "raw/ResourcePack/manifest.json",
       "chunks": [
         "chunks/ResourcePack__manifest.json.part01.txt"
@@ -241,8 +242,8 @@
     {
       "path": "ResourcePack/render_controllers/borya.render_controllers.json",
       "kind": "text",
-      "bytes": 885,
-      "lines": 46,
+      "bytes": 1243,
+      "lines": 58,
       "raw": "raw/ResourcePack/render_controllers/borya.render_controllers.json",
       "chunks": [
         "chunks/ResourcePack__render_controllers__borya.render_controllers.json.part01.txt"
@@ -394,6 +395,62 @@
       "bytes": 1481,
       "lines": null,
       "raw": "raw/ResourcePack/textures/entity/borya2.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/face_angry.png",
+      "kind": "image",
+      "bytes": 102,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/face_angry.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/face_blink.png",
+      "kind": "image",
+      "bytes": 99,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/face_blink.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/face_curious.png",
+      "kind": "image",
+      "bytes": 105,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/face_curious.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/face_happy.png",
+      "kind": "image",
+      "bytes": 100,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/face_happy.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/face_normal.png",
+      "kind": "image",
+      "bytes": 105,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/face_normal.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/face_sleepy.png",
+      "kind": "image",
+      "bytes": 99,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/face_sleepy.png",
+      "chunks": []
+    },
+    {
+      "path": "ResourcePack/textures/entity/face_swatches.png",
+      "kind": "image",
+      "bytes": 117,
+      "lines": null,
+      "raw": "raw/ResourcePack/textures/entity/face_swatches.png",
       "chunks": []
     },
     {

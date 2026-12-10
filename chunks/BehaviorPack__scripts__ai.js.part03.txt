@@ -221,6 +221,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   if (tick - swing.tick < SWING_INTERVAL) return false;
   swing.tick = tick;
   swing.count += 1;
+  try { borya.lookAt({ x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 }); } catch {}
   flashAction(borya, 1, SWING_INTERVAL + 1);
   playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
 
@@ -248,4 +249,3 @@ function tryBreakAround(borya, state, tick, targetPos) {
   const dim = borya.dimension;
   let dx = 0;
   let dz = 0;
-  if (targetPos) {

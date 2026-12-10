@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+      if (canJump) shouldJump = true;
     } else if (wallAhead) {
       // Two-block wall/trunk: choose the clearer side for a few ticks and slide around.
       if (tick > detourUntilTick) {
@@ -248,4 +249,3 @@ export function handleBoryaDroppedItems(borya, state, tick) {
     saveState();
   }
 }
-

@@ -9,8 +9,14 @@
       "textures": {
         "default": "textures/entity/borya",
         "sleeping": "textures/entity/borya2",
-        "face": "textures/entity/peeper_eyes",
-        "vein": "textures/entity/vein"
+        "face": "textures/entity/face_swatches",
+        "vein": "textures/entity/vein",
+        "face_normal": "textures/entity/face_normal",
+        "face_blink": "textures/entity/face_blink",
+        "face_happy": "textures/entity/face_happy",
+        "face_angry": "textures/entity/face_angry",
+        "face_sleepy": "textures/entity/face_sleepy",
+        "face_curious": "textures/entity/face_curious"
       },
       "geometry": {
         "default": "geometry.humanoid.custom",
@@ -29,8 +35,6 @@
         "use": "animation.borya.use",
         "sit": "animation.borya.sit",
         "sleep": "animation.borya.sleep",
-        "eye_gaze": "animation.borya.eye_gaze",
-        "blink": "animation.borya.blink",
         "anger_emblem": "animation.borya.anger_emblem",
         "expression_blink": "animation.borya.expression_blink",
         "expression_happy": "animation.borya.expression_happy",
@@ -47,9 +51,15 @@
         "animate": [
           "look_at_target",
           "player_motion",
-          { "crouch": "query.is_sneaking" },
-          { "holding": "query.get_equipped_item_name(0) != ''" },
-          { "combat_swing": "variable.attack_time > 0" },
+          {
+            "crouch": "query.is_sneaking"
+          },
+          {
+            "holding": "query.get_equipped_item_name(0) != ''"
+          },
+          {
+            "combat_swing": "variable.attack_time > 0"
+          },
           "eye_gaze",
           "blink",
           "anger_emblem",

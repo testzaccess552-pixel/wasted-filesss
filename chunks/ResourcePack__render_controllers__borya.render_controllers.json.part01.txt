@@ -1,4 +1,4 @@
-# ResourcePack/render_controllers/borya.render_controllers.json lines 1-46
+# ResourcePack/render_controllers/borya.render_controllers.json lines 1-58
 {
   "format_version": "1.10.0",
   "render_controllers": {
@@ -22,6 +22,18 @@
       ]
     },
     "controller.render.borya_face": {
+      "arrays": {
+        "textures": {
+          "Array.faces": [
+            "Texture.face_normal",
+            "Texture.face_blink",
+            "Texture.face_happy",
+            "Texture.face_angry",
+            "Texture.face_sleepy",
+            "Texture.face_curious"
+          ]
+        }
+      },
       "geometry": "Geometry.face",
       "materials": [
         {
@@ -29,7 +41,7 @@
         }
       ],
       "textures": [
-        "Texture.face"
+        "Array.faces[math.clamp(query.property('borya:expression'), 0, 5)]"
       ]
     },
     "controller.render.borya_vein": {

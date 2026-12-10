@@ -1,8 +1,4 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
-    }
-  } catch {}
-
-  if (state.activeOrder || state.sleeping) return;
 
   // Follow mode safety & cave gating
   if (state.mode === "follow" && !state.fainted && owner && owner.isValid) {
@@ -249,3 +245,7 @@ export function tickAmbience(borya, state, tick) {
 }
 
 /**
+ * Watches the owner for long stretches of standing still (AFK) and tells
+ * Borya to keep watch.
+ */
+export function tickAfkWatch(borya, state, owner, tick) {

@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 751-1000
+  if (targetPos) {
     dx = targetPos.x - loc.x;
     dz = targetPos.z - loc.z;
   }
@@ -248,4 +249,3 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
       refreshBagSummary(borya, state);
       return true;
     }
-    return false;
