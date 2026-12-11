@@ -129,6 +129,11 @@ export function createDefaultState() {
     eyeNextIdleBlink: 0,
     eyeIdleReturn: 0,
     lastOwnerSeenTick: 0,
+    eyeBlinkStart: 0,
+    eyeLookActive: false,
+    eyeSaccadeDir: 0,
+    eyeSaccadeUntil: 0,
+    eyeNextSaccade: 0,
     crouching: false,
     afk: false,
     afkSinceTick: -9999,
@@ -244,8 +249,3 @@ export function hasFightSkill(state, skillId) {
 export function hasMineSkill(state, skillId) {
   return state.mine.unlocked.includes(skillId);
 }
-
-export function getSwordTierLimit(state) {
-  let tier = 0;
-  for (let i = 1; i <= 5; i++) {
-    if (hasFightSkill(state, `sword_${i}`)) tier = i;

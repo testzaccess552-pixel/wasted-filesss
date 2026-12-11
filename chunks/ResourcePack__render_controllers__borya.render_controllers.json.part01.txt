@@ -1,4 +1,4 @@
-# ResourcePack/render_controllers/borya.render_controllers.json lines 1-83
+# ResourcePack/render_controllers/borya.render_controllers.json lines 1-94
 {
   "format_version": "1.10.0",
   "render_controllers": {
@@ -25,14 +25,25 @@
           "*": true
         },
         {
-          "eye_whites": false,
-          "pupil_left": false,
-          "pupil_right": false,
-          "eyelid_left": false,
-          "eyelid_right": false,
-          "eyebrow_left": false,
-          "eyebrow_right": false,
-          "anger_emblem": false
+          "eye_whites": false
+        },
+        {
+          "pupil_left": false
+        },
+        {
+          "pupil_right": false
+        },
+        {
+          "eyelid_left": false
+        },
+        {
+          "eyelid_right": false
+        },
+        {
+          "eyebrow_left": false
+        },
+        {
+          "eyebrow_right": false
         },
         {
           "eye_planes": false

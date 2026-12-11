@@ -1,4 +1,43 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+      gazeState.targetYaw = 0;
+      gazeState.targetPitch = 0;
+      gazeState.holdUntil = tick + 100 + Math.floor(Math.random() * 200);
+    }
+  }
+  gazeState.yaw += Math.max(-1.5, Math.min(1.5, gazeState.targetYaw - gazeState.yaw));
+  gazeState.pitch += Math.max(-0.8, Math.min(0.8, gazeState.targetPitch - gazeState.pitch));
+  const ry = Math.round(gazeState.yaw * 10) / 10;
+  const rp = Math.round(gazeState.pitch * 10) / 10;
+  try {
+    if (Math.abs(ry - (borya.getProperty("borya:look_yaw") || 0)) >= 0.1) borya.setProperty("borya:look_yaw", ry);
+    if (Math.abs(rp - (borya.getProperty("borya:look_pitch") || 0)) >= 0.1) borya.setProperty("borya:look_pitch", rp);
+  } catch {}
+}
+
+export function tickBoryaFast(tick) {
+  const state = getState();
+  if (state.leftForever) return;
+  const owner = getOwnerPlayer(state);
+  const borya = findBoryaEntity(state);
+
+  if (!borya) {
+    if (owner && !state.spawnedOnce) {
+      ensureBoryaSpawned(owner);
+    }
+    return;
+  }
+
+  if (tick % 20 === 0) {
+    handleBoryaDroppedItems(borya, state, tick);
+  }
+  processEyeTransition(borya, state, tick);
+  tickGaze(borya, state, tick);
+  if (tick % 10 === 0) {
+    evaluateEye(borya, state, tick);
+  }
+
+  // Phase 2: notice when the player stops moving for a while.
+  tickAfkWatch(borya, state, owner, tick);
 
   // Water rescue / fainting drowning
   try {
@@ -182,10 +221,7 @@ const vibeState = {
   expression: EXPRESSION_NORMAL,
   blinkUntil: 0,
   nextBlink: 40,
-  crouchUntil: 0,
-  glanceUntil: 0,
-  glanceYaw: 0,
-  glancePitch: 0
+  crouchUntil: 0
 };
 
 const afkState = {
@@ -213,39 +249,3 @@ export function getExpression() {
  * Ambient behaviour: blinks, idle glances, short natural crouches and the
  * matching face expression. Runs with the slow (20-tick) loop.
  */
-export function tickAmbience(borya, state, tick) {
-  if (!borya || !borya.isValid) return;
-  const owner = getOwnerPlayer(state);
-  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping;
-
-  // --- stance -----------------------------------------------------------
-  if (!busy && tick >= vibeState.crouchUntil && Math.random() < 0.12) {
-    vibeState.crouchUntil = tick + 30 + Math.floor(Math.random() * 40);
-  }
-  const crouching = !busy && tick < vibeState.crouchUntil;
-  state.crouching = crouching;
-  setPropertySafe(borya, "borya:is_sneaking", crouching);
-
-  // --- idle glance ------------------------------------------------------
-  if (!busy && tick >= vibeState.glanceUntil) {
-    vibeState.glanceYaw = (Math.random() * 2 - 1) * 28;
-    vibeState.glancePitch = (Math.random() * 2 - 1) * 10;
-    vibeState.glanceUntil = tick + 40 + Math.floor(Math.random() * 60);
-  }
-  if (busy) {
-    vibeState.glanceYaw = 0;
-    vibeState.glancePitch = 0;
-  }
-  setPropertySafe(borya, "borya:look_yaw", vibeState.glanceYaw);
-  setPropertySafe(borya, "borya:look_pitch", vibeState.glancePitch);
-
-  // --- blinking ---------------------------------------------------------
-  if (tick >= vibeState.nextBlink) {
-    vibeState.blinkUntil = tick + 3;
-    vibeState.nextBlink = tick + 90 + Math.floor(Math.random() * 150);
-  }
-  const blinking = tick < vibeState.blinkUntil;
-
-  // --- expression -------------------------------------------------------
-  let expr = EXPRESSION_NORMAL;
-  if (state.fainted) expr = EXPRESSION_SLEEPY;

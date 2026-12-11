@@ -57,7 +57,6 @@
           "variable.attack_time = 0.0;"
         ],
         "animate": [
-          "look_at_target",
           "glance",
           "eyes",
           "player_motion",

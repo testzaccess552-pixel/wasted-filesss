@@ -1,4 +1,29 @@
-# BehaviorPack/scripts/ai.js lines 3251-3267
+# BehaviorPack/scripts/ai.js lines 3251-3292
+      borya.nameTag = "Borya";
+      const tame = borya.getComponent(EntityComponentTypes.Tameable);
+      if (tame) tame.tame(player);
+      state.entityId = borya.id;
+      state.spawnedOnce = true;
+    } catch {
+      player.sendMessage("\u00A7cCould not wake or summon Borya right here.");
+      return false;
+    }
+  }
+
+  const wasSleepingOrFainted = state.fainted || state.sleeping;
+  state.fainted = false;
+  state.sleeping = false;
+  state.tired = false;
+  state.activeOrder = null;
+  state.angryUntilTick = -1;
+  state.meatStolen = false;
+  state.mode = "follow";
+  state.task = "follow";
+  state.meters.energy = Math.max(state.meters.energy, 6.0);
+  state.meters.hunger = Math.max(state.meters.hunger, 5.0);
+
+  if (teleportToPlayer) {
+    const safe = findSafeSpotNear(player.dimension, player.location);
     try {
       borya.teleport(safe, { dimension: player.dimension });
     } catch {}

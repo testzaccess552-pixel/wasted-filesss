@@ -1,4 +1,4 @@
-# ResourcePack/entity/borya.entity.json lines 1-88
+# ResourcePack/entity/borya.entity.json lines 1-87
 {
   "format_version": "1.10.0",
   "minecraft:client_entity": {
@@ -58,7 +58,6 @@
           "variable.attack_time = 0.0;"
         ],
         "animate": [
-          "look_at_target",
           "glance",
           "eyes",
           "player_motion",

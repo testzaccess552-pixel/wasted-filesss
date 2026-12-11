@@ -10,7 +10,8 @@ function startEyeTransition(borya, state, tick, target, idle = false) {
   state.eyeTransitioning = true;
   state.eyeTarget = target;
   state.eyeQueued = -1;
-  state.eyeBlinkUntil = tick + 5;
+  state.eyeBlinkStart = tick;
+  state.eyeBlinkUntil = tick + 12;
   state.eyePending = target;
   state.eyePendingSince = tick;
   state.eyeLastChangeTick = tick;
@@ -18,34 +19,25 @@ function startEyeTransition(borya, state, tick, target, idle = false) {
   writeEye(borya, state, EYE_BLINK1);
   if (idle) state.eyeIdleReturn = target;
 }
-
 export function requestEye(borya, state, target) {
   const tick = system.currentTick;
   if (target === state.eye && !state.eyeTransitioning) return;
   if (target === state.eyeQueued) return;
-  if (target === EYE_CLOSED || state.eye === EYE_CLOSED) {
-    state.eyeTransitioning = false;
-    state.eyeQueued = -1;
-    state.eye = target;
-    state.eyeLastChangeTick = tick;
-    writeEye(borya, state, target);
-    return;
-  }
   if (state.eyeTransitioning) {
     state.eyeQueued = target;
     return;
   }
   startEyeTransition(borya, state, tick, target);
 }
-
 function processEyeTransition(borya, state, tick) {
   if (!state.eyeTransitioning) return;
-  const elapsed = tick - (state.eyeBlinkUntil - 5);
-  let frame = null;
-  if (elapsed <= 0) frame = EYE_BLINK1;
-  else if (elapsed === 1) frame = EYE_BLINK2;
-  else if (elapsed === 2) frame = EYE_BLINK3;
-  else if (elapsed === 3) frame = EYE_BLINK2;
+  const elapsed = tick - state.eyeBlinkStart;
+  let frame;
+  if (elapsed <= 1) frame = EYE_BLINK1;
+  else if (elapsed <= 3) frame = EYE_BLINK2;
+  else if (elapsed <= 7) frame = EYE_BLINK3;
+  else if (elapsed <= 9) frame = EYE_BLINK2;
+  else if (elapsed <= 11) frame = EYE_BLINK1;
   else {
     const final = state.eyeQueued >= 0 ? state.eyeQueued : state.eyeTarget;
     state.eyeTransitioning = false;
@@ -110,7 +102,6 @@ function scanFrontHostile(borya, radius) {
 
 export function evaluateEye(borya, state, tick) {
   if (!borya || !borya.isValid) return;
-  processEyeTransition(borya, state, tick);
 
   const owner = getOwnerPlayer(state);
   if (owner && owner.isValid) state.lastOwnerSeenTick = tick;
@@ -120,6 +111,16 @@ export function evaluateEye(borya, state, tick) {
       return h ? (h.currentValue / h.effectiveMax) : 1;
     } catch { return 1; }
   })();
+
+  let yaw = 0, pitch = 0;
+  try {
+    yaw = borya.getProperty("borya:look_yaw") || 0;
+    pitch = borya.getProperty("borya:look_pitch") || 0;
+  } catch {}
+  const turnOn = Math.abs(yaw) >= 10 || Math.abs(pitch) >= 6;
+  const turnOff = Math.abs(yaw) <= 6 && Math.abs(pitch) <= 3;
+  if (turnOn) state.eyeLookActive = true;
+  else if (turnOff) state.eyeLookActive = false;
 
   let candidate = EYE_NORMAL;
   let isEvent = false;
@@ -136,6 +137,7 @@ export function evaluateEye(borya, state, tick) {
       if (list.length) hostileNear = list[0];
     } catch {}
     const fightOk = Boolean(state.borya.fightUnlocked || health > 0.5);
+
     if (hostile && fightOk) {
       candidate = EYE_SLIT;
     } else if (tick < state.eyeStarstruckUntil) {
@@ -153,11 +155,13 @@ export function evaluateEye(borya, state, tick) {
           if (tod >= 12000 && isRaining(borya.dimension)) sad = true;
         } catch {}
       }
-      if (!sad && owner && owner.isValid) {
-        if (tick - (state.lastOwnerSeenTick || 0) > 1200) sad = true;
-      }
+      if (!sad && owner && owner.isValid && tick - (state.lastOwnerSeenTick || 0) > 1200) sad = true;
+
       if (sad) {
         candidate = EYE_SAD;
+      } else if (state.eyeLookActive && !state.fainted && !state.sleeping) {
+        if (Math.abs(yaw) / 10 >= Math.abs(pitch) / 6) candidate = yaw > 0 ? EYE_LOOK_LEFT : EYE_LOOK_RIGHT;
+        else candidate = pitch > 0 ? EYE_UP : EYE_DOWN;
       } else if (tick < state.eyeHappyUntil ||
                  (state.meters.relationship >= 7 && owner && owner.isValid &&
                   dist(owner.location, borya.location) < 6)) {
@@ -188,16 +192,15 @@ export function evaluateEye(borya, state, tick) {
         } else if (state.tired || state.meters.energy < 3 || tick < state.eyeJustWokeUntil) {
           candidate = EYE_HALF_LIDDED;
         } else {
-          const fastMoving = owner && owner.isValid ? dist(owner.location, borya.location) > 8 : false;
-          const busy = Boolean(state.activeOrder) || fastMoving;
-          let yaw = 0, pitch = 0;
-          try {
-            yaw = borya.getProperty("borya:look_yaw") || 0;
-            pitch = borya.getProperty("borya:look_pitch") || 0;
-          } catch {}
-          if (!busy && (Math.abs(yaw) >= 14 || Math.abs(pitch) >= 8)) {
-            if (Math.abs(yaw) / 14 > Math.abs(pitch) / 8) candidate = yaw > 0 ? EYE_LOOK_LEFT : EYE_LOOK_RIGHT;
-            else candidate = pitch > 0 ? EYE_UP : EYE_DOWN;
+          // idle eye saccade while otherwise normal
+          if (tick < state.eyeSaccadeUntil) {
+            candidate = state.eyeSaccadeDir;
+          } else if (tick >= (state.eyeNextSaccade || 0)) {
+            const dirs = [EYE_LOOK_LEFT, EYE_LOOK_RIGHT, EYE_UP, EYE_DOWN];
+            state.eyeSaccadeDir = dirs[Math.floor(Math.random() * dirs.length)];
+            state.eyeSaccadeUntil = tick + 20 + Math.floor(Math.random() * 21);
+            state.eyeNextSaccade = tick + 200 + Math.floor(Math.random() * 401);
+            candidate = state.eyeSaccadeDir;
           } else {
             candidate = EYE_NORMAL;
           }
@@ -227,25 +230,22 @@ export function evaluateEye(borya, state, tick) {
   }
 }
 
-export function tickBoryaFast(tick) {
-  const state = getState();
-  if (state.leftForever) return;
-  const owner = getOwnerPlayer(state);
-  const borya = findBoryaEntity(state);
+const gazeState = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, holdUntil: 0 };
 
-  if (!borya) {
-    if (owner && !state.spawnedOnce) {
-      ensureBoryaSpawned(owner);
-    }
-    return;
-  }
-
-  if (tick % 20 === 0) {
-    handleBoryaDroppedItems(borya, state, tick);
-  }
-  if (tick % 10 === 0) {
-    evaluateEye(borya, state, tick);
-  }
-
-  // Phase 2: notice when the player stops moving for a while.
-  tickAfkWatch(borya, state, owner, tick);
+export function tickGaze(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
+  const busy = state.fainted || state.sleeping || Boolean(state.activeOrder);
+  if (busy) {
+    gazeState.targetYaw = 0;
+    gazeState.targetPitch = 0;
+  } else if (tick >= gazeState.holdUntil) {
+    const r = Math.random();
+    if (r < 0.55) {
+      gazeState.targetYaw = gazeState.yaw;
+      gazeState.targetPitch = gazeState.pitch;
+      gazeState.holdUntil = tick + 200 + Math.floor(Math.random() * 600);
+    } else if (r < 0.80) {
+      gazeState.targetYaw = (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 18);
+      gazeState.targetPitch = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
+      gazeState.holdUntil = tick + 100 + Math.floor(Math.random() * 200);
+    } else {

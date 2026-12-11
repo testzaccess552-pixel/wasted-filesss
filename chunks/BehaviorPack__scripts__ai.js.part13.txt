@@ -1,4 +1,29 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+export function tickAmbience(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
+  const owner = getOwnerPlayer(state);
+  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping;
+
+  // --- stance -----------------------------------------------------------
+  if (!busy && tick >= vibeState.crouchUntil && Math.random() < 0.12) {
+    vibeState.crouchUntil = tick + 30 + Math.floor(Math.random() * 40);
+  }
+  const crouching = !busy && tick < vibeState.crouchUntil;
+  state.crouching = crouching;
+  setPropertySafe(borya, "borya:is_sneaking", crouching);
+
+  // (idle glance removed; tickGaze drives borya:look_yaw/look_pitch)
+
+  // --- blinking ---------------------------------------------------------
+  if (tick >= vibeState.nextBlink) {
+    vibeState.blinkUntil = tick + 3;
+    vibeState.nextBlink = tick + 90 + Math.floor(Math.random() * 150);
+  }
+  const blinking = tick < vibeState.blinkUntil;
+
+  // --- expression -------------------------------------------------------
+  let expr = EXPRESSION_NORMAL;
+  if (state.fainted) expr = EXPRESSION_SLEEPY;
   else if (state.sleeping || state.tired) expr = EXPRESSION_SLEEPY;
   else if (isAngry(state, tick)) expr = EXPRESSION_ANGRY;
   else if (state.meters.relationship >= 6) expr = EXPRESSION_HAPPY;
@@ -224,28 +249,3 @@ export function recoverBorya(player, teleportToPlayer = true) {
     try {
       borya = player.dimension.spawnEntity(BORYA_ENTITY_ID, spot);
       borya.addTag(BORYA_TAG);
-      borya.nameTag = "Borya";
-      const tame = borya.getComponent(EntityComponentTypes.Tameable);
-      if (tame) tame.tame(player);
-      state.entityId = borya.id;
-      state.spawnedOnce = true;
-    } catch {
-      player.sendMessage("\u00A7cCould not wake or summon Borya right here.");
-      return false;
-    }
-  }
-
-  const wasSleepingOrFainted = state.fainted || state.sleeping;
-  state.fainted = false;
-  state.sleeping = false;
-  state.tired = false;
-  state.activeOrder = null;
-  state.angryUntilTick = -1;
-  state.meatStolen = false;
-  state.mode = "follow";
-  state.task = "follow";
-  state.meters.energy = Math.max(state.meters.energy, 6.0);
-  state.meters.hunger = Math.max(state.meters.hunger, 5.0);
-
-  if (teleportToPlayer) {
-    const safe = findSafeSpotNear(player.dimension, player.location);

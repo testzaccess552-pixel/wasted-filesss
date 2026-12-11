@@ -24,14 +24,25 @@
           "*": true
         },
         {
-          "eye_whites": false,
-          "pupil_left": false,
-          "pupil_right": false,
-          "eyelid_left": false,
-          "eyelid_right": false,
-          "eyebrow_left": false,
-          "eyebrow_right": false,
-          "anger_emblem": false
+          "eye_whites": false
+        },
+        {
+          "pupil_left": false
+        },
+        {
+          "pupil_right": false
+        },
+        {
+          "eyelid_left": false
+        },
+        {
+          "eyelid_right": false
+        },
+        {
+          "eyebrow_left": false
+        },
+        {
+          "eyebrow_right": false
         },
         {
           "eye_planes": false
