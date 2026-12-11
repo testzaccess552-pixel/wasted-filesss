@@ -1,4 +1,6 @@
 # BehaviorPack/scripts/ui.js lines 501-750
+async function openAskSubmenu(player, borya, state) {
+  const tick = system.currentTick;
   const form = new ActionFormData()
     .title("Ask Borya...")
     .body("Choose a task for Borya:")
@@ -247,5 +249,3 @@ export async function openSkillsMenu(player) {
     .button("\u00A78Gardening (Locked)\nUnlocks in a future update", "textures/items/iron_hoe")
     .button("\u00A78Friendship (Locked)\nUnlocks in a future update", "textures/items/apple_golden");
 
-  const res = await showExclusive(player, form);
-  if (res.canceled) return;

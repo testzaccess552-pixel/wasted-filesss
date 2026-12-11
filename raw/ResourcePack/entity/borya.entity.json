@@ -8,7 +8,23 @@
       },
       "textures": {
         "default": "textures/entity/borya",
-        "sleeping": "textures/entity/borya2"
+        "sleeping": "textures/entity/borya2",
+        "eye_normal": "textures/entity/eyes/normal",
+        "eye_blink1": "textures/entity/eyes/blink1",
+        "eye_blink2": "textures/entity/eyes/blink2",
+        "eye_blink3": "textures/entity/eyes/blink3",
+        "eye_half_lidded": "textures/entity/eyes/half_lidded",
+        "eye_slit": "textures/entity/eyes/slit",
+        "eye_look_left": "textures/entity/eyes/look_left",
+        "eye_look_right": "textures/entity/eyes/look_right",
+        "eye_up": "textures/entity/eyes/up",
+        "eye_down": "textures/entity/eyes/down",
+        "eye_starstruck": "textures/entity/eyes/starstruck",
+        "eye_happy": "textures/entity/eyes/happy",
+        "eye_angry": "textures/entity/eyes/angry",
+        "eye_sad": "textures/entity/eyes/sad",
+        "eye_curious": "textures/entity/eyes/curious",
+        "eye_closed": "textures/entity/eyes/closed"
       },
       "geometry": {
         "default": "geometry.borya"
@@ -59,7 +75,8 @@
         ]
       },
       "render_controllers": [
-        "controller.render.borya"
+        "controller.render.borya",
+        "controller.render.borya_eyes"
       ],
       "enable_attachables": true,
       "spawn_egg": {

@@ -1,0 +1,18 @@
+# BehaviorPack/scripts/ai.js lines 3251-3267
+    try {
+      borya.teleport(safe, { dimension: player.dimension });
+    } catch {}
+  }
+
+  syncBoryaBehavior(borya, state, true);
+  syncEquipmentVisual(borya, state);
+  saveState();
+
+  playBoryaSound(borya, "borya.calm");
+  player.sendMessage(
+    wasSleepingOrFainted
+      ? "\u00A7a" + (LANG["mcfriend.wake"] || "Borya woke up and is beside you!")
+      : "\u00A7aBorya is unstuck and following you!"
+  );
+  return true;
+}

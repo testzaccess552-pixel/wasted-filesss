@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ui.js lines 251-500
+
   const actions = [];
   const form = new ActionFormData()
     .title("[R] Borya's Action Wheel");
@@ -237,6 +238,7 @@
       say(borya, "fight_gear_got", { cooldownTicks: 10 });
     } else {
       const reaction = giftReaction(item.typeId);
+      try { noteEyeGift(state, item.typeId); } catch {}
       say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 10 });
     }
     return;
@@ -247,5 +249,3 @@
   }
 }
 
-async function openAskSubmenu(player, borya, state) {
-  const tick = system.currentTick;

@@ -1,4 +1,6 @@
 # BehaviorPack/scripts/ui.js lines 751-1000
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;
   if (res.selection === 0) return openBoryaBranch(player);
   if (res.selection === 1) return openFightBranch(player);
   if (res.selection === 2) return openMineBranch(player);
@@ -247,5 +249,3 @@ export async function openActionMenu(player, borya, state) {
   }
   if (isAngry(state, tick)) {
     say(borya, "angry_refuse", { mad: true });
-    return;
-  }

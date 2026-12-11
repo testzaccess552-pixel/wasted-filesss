@@ -1,4 +1,4 @@
-# ResourcePack/render_controllers/borya.render_controllers.json lines 1-24
+# ResourcePack/render_controllers/borya.render_controllers.json lines 1-83
 {
   "format_version": "1.10.0",
   "render_controllers": {
@@ -19,6 +19,65 @@
       ],
       "textures": [
         "Array.skins[query.mark_variant]"
+      ],
+      "part_visibility": [
+        {
+          "*": true
+        },
+        {
+          "eye_whites": false,
+          "pupil_left": false,
+          "pupil_right": false,
+          "eyelid_left": false,
+          "eyelid_right": false,
+          "eyebrow_left": false,
+          "eyebrow_right": false,
+          "anger_emblem": false
+        },
+        {
+          "eye_planes": false
+        }
+      ]
+    },
+    "controller.render.borya_eyes": {
+      "arrays": {
+        "textures": {
+          "Array.eyes": [
+            "Texture.eye_normal",
+            "Texture.eye_blink1",
+            "Texture.eye_blink2",
+            "Texture.eye_blink3",
+            "Texture.eye_half_lidded",
+            "Texture.eye_slit",
+            "Texture.eye_look_left",
+            "Texture.eye_look_right",
+            "Texture.eye_up",
+            "Texture.eye_down",
+            "Texture.eye_starstruck",
+            "Texture.eye_happy",
+            "Texture.eye_angry",
+            "Texture.eye_sad",
+            "Texture.eye_curious",
+            "Texture.eye_closed"
+          ]
+        }
+      },
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.eyes[math.clamp(query.property('borya:eye'), 0, 15)]"
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "eye_planes": true
+        }
       ]
     }
   }

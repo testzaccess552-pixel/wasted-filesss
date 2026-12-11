@@ -108,6 +108,26 @@ export function createDefaultState() {
 
     // Phase 2: face expression, stance and AFK awareness
     expression: 0, // 0 normal, 1 blink, 2 happy, 3 angry, 4 sleepy, 5 curious
+    // Eye-state system (Bedrock PNG eye overlay)
+    eye: 0,
+    eyeTarget: 0,
+    eyeQueued: -1,
+    eyeTransitioning: false,
+    eyeBlinkUntil: 0,
+    eyeLastChangeTick: -9999,
+    eyePending: -1,
+    eyePendingSince: 0,
+    eyeAngryUntil: 0,
+    eyeStarstruckUntil: 0,
+    eyeHappyUntil: 0,
+    eyeLastSeenItem: null,
+    eyeLastSeenItemTick: -9999,
+    eyeSlitTargetId: null,
+    eyeSadUntil: 0,
+    eyeJustWokeUntil: 0,
+    eyeNextIdleBlink: 0,
+    eyeIdleReturn: 0,
+    lastOwnerSeenTick: 0,
     crouching: false,
     afk: false,
     afkSinceTick: -9999,

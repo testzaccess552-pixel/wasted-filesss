@@ -1,4 +1,251 @@
-# BehaviorPack/scripts/ai.js lines 3001-3003
-  );
-  return true;
+# BehaviorPack/scripts/ai.js lines 3001-3250
+  else if (state.sleeping || state.tired) expr = EXPRESSION_SLEEPY;
+  else if (isAngry(state, tick)) expr = EXPRESSION_ANGRY;
+  else if (state.meters.relationship >= 6) expr = EXPRESSION_HAPPY;
+  else if (
+    owner && owner.isValid &&
+    owner.dimension.id === borya.dimension.id &&
+    dist(owner.location, borya.location) < 4
+  ) expr = EXPRESSION_CURIOUS;
+  else if (blinking) expr = EXPRESSION_BLINK;
+
+  if (expr !== EXPRESSION_BLINK && expressionHold > 0) {
+    expressionHold -= 20;
+    expr = vibeState.expression;
+  }
+
+  vibeState.expression = expr;
+  state.expression = expr;
+  setPropertySafe(borya, "borya:expression", expr);
 }
+
+/**
+ * Watches the owner for long stretches of standing still (AFK) and tells
+ * Borya to keep watch.
+ */
+export function tickAfkWatch(borya, state, owner, tick) {
+  if (!owner || !owner.isValid) return;
+  if (tick % 5 !== 0) return;
+
+  if (!afkState.lastPos) {
+    afkState.lastPos = { x: owner.location.x, y: owner.location.y, z: owner.location.z };
+    afkState.lastMoveTick = tick;
+    return;
+  }
+  if (dist(owner.location, afkState.lastPos) > 0.4) {
+    afkState.lastPos = { x: owner.location.x, y: owner.location.y, z: owner.location.z };
+    afkState.lastMoveTick = tick;
+    if (state.afk) {
+      state.afk = false;
+      state.afkSinceTick = -9999;
+      saveState();
+      say(borya, "mcfriend.afk.back", { cooldownTicks: 600 });
+    }
+    return;
+  }
+  if (!state.afk && tick - afkState.lastMoveTick > 200) {
+    state.afk = true;
+    state.afkSinceTick = tick;
+    saveState();
+    say(borya, "mcfriend.afk.player", { cooldownTicks: 900 });
+  }
+}
+
+let nextIdleBlinkTick = 0;
+function pulseIdleBlink(borya, state, tick) {
+  if (tick < nextIdleBlinkTick) return;
+  let cur = 0;
+  try { cur = borya.getProperty('borya:expression') || 0; } catch { return; }
+  if (cur !== 0) { nextIdleBlinkTick = tick + 20; return; }
+  try { borya.setProperty('borya:expression', 1); } catch { return; }
+  nextIdleBlinkTick = tick + 70 + Math.floor(Math.random() * 30); // 3.5-5s
+  system.runTimeout(() => {
+    try {
+      if (borya && borya.isValid && (borya.getProperty('borya:expression') || 0) === 1) {
+        borya.setProperty('borya:expression', 0);
+      }
+    } catch {}
+  }, 3);
+}
+
+export function tickBoryaSlow(tick) {
+  const state = getState();
+  if (state.leftForever) return;
+  const borya = findBoryaEntity(state);
+  if (!borya) return;
+  const owner = getOwnerPlayer(state);
+  if (tick % 60 === 0) syncEquipmentVisual(borya, state);
+  // Phase 2: face expression, stance and glances.
+  tickAmbience(borya, state, tick);
+  pulseIdleBlink(borya, state, tick);
+
+  state.trustTicks += 20;
+  state.borya.playTicks += 20;
+  checkBoryaMilestones(borya, state);
+
+  const isBusy = Boolean(state.activeOrder) || state.mode === "follow";
+  state.meters.hunger = clampMeter(state.meters.hunger - (isBusy ? 0.015 : 0.008));
+
+  if (state.fainted) {
+    state.meters.energy = clampMeter(state.meters.energy + 0.045);
+    state.task = "faint";
+    if (state.meters.energy >= 4.0 && state.meters.hunger >= 2.0) {
+      state.fainted = false;
+      state.tired = false;
+      state.task = "idle";
+      syncBoryaBehavior(borya, state);
+      state.eyeJustWokeUntil = system.currentTick + 120;
+      say(borya, "woke_faint");
+    }
+  } else if (state.sleeping) {
+    state.meters.energy = clampMeter(state.meters.energy + 0.22);
+    state.task = "sleep";
+    const tod = world.getTimeOfDay();
+    const isDay = tod >= 0 && tod < 12000;
+    if ((isDay && state.meters.energy >= 9.0) || (state.meters.energy >= 10.0 && isDay)) {
+      state.sleeping = false;
+      state.tired = false;
+      state.task = "idle";
+      syncBoryaBehavior(borya, state);
+      state.eyeJustWokeUntil = system.currentTick + 120;
+      say(borya, "morning", { cooldownTicks: 600 });
+    }
+  } else {
+    state.meters.energy = clampMeter(
+      state.meters.energy + (isBusy ? -0.022 : 0.025)
+    );
+  }
+
+  if (!state.fainted && state.meters.hunger <= 4.5) {
+    const ate = feedBoryaFromBag(borya, state);
+    if (!ate && state.meters.hunger <= 2.2) {
+      say(borya, "hunger_ask", { cooldownTicks: 360 });
+    }
+  }
+
+  if (!state.tired && state.meters.energy <= 1.0 && !state.fainted && !state.sleeping) {
+    state.tired = true;
+    syncBoryaBehavior(borya, state);
+    say(borya, "tired", { cooldownTicks: 300 });
+  } else if (state.tired && state.meters.energy >= 5.0) {
+    state.tired = false;
+    syncBoryaBehavior(borya, state);
+  }
+
+  if (!state.fainted && (state.meters.energy <= 0.05 || state.meters.hunger <= 0.05)) {
+    state.fainted = true;
+    state.sleeping = false;
+    state.activeOrder = null;
+    state.task = "faint";
+    syncBoryaBehavior(borya, state);
+    say(borya, "faint_fall", { cooldownTicks: 120 });
+    if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.faint"] || "Borya fainted, he needs rest."));
+  }
+
+  const tod = world.getTimeOfDay();
+  const isNight = tod >= 12500 && tod <= 23500;
+  if (!state.fainted && !state.sleeping && !state.activeOrder) {
+    if ((isNight || state.tired) && state.bedPos && borya.dimension.id === state.bedDim) {
+      if (dist(borya.location, state.bedPos) <= 22 && !isAngry(state, tick)) {
+        state.sleeping = true;
+        state.task = "sleep";
+        syncBoryaBehavior(borya, state);
+        say(borya, "goodnight", { cooldownTicks: 600 });
+      }
+    } else if (isNight && !state.bedPos && state.trustReady) {
+      say(borya, "ask_bed_wanted", { cooldownTicks: 1200 });
+    }
+  }
+
+  if (!state.fainted && !state.sleeping && isRaining(borya.dimension)) {
+    say(borya, "rain_start", { cooldownTicks: 600 });
+  }
+
+  if (tick % 40 === 0) {
+    checkWallingTrap(borya, state, owner, tick);
+  }
+
+  if (!state.fainted && !state.sleeping) {
+    scanUndergroundEnvironment(borya, state, owner, tick);
+  }
+
+  if (tick % 600 === 0 && !state.fainted && !state.sleeping && !state.activeOrder) {
+    runAutonomousCrafting(borya, state, (k, o) => say(borya, k, o));
+  }
+
+  if (tick % 900 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && owner) {
+    if (isAngry(state, tick)) {
+      say(borya, "angry_refuse", { mad: true, cooldownTicks: 240 });
+    } else if (!state.borya.mineUnlocked && state.trustReady && !state.pendingQuestion && tod < 12000 && Math.random() < 0.45) {
+      state.pendingQuestion = {
+        id: "mine_invite",
+        prompt: "Wanna take Borya to a mine today?",
+        yesLabel: "Let's go",
+        noLabel: "No",
+        createdTick: tick
+      };
+      say(borya, "ask_mine_day", { cooldownTicks: 600 });
+    } else {
+      say(borya, "thought", { cooldownTicks: 600 });
+    }
+  }
+
+  if (tick % 400 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && state.trustReady && !isAngry(state, tick)) {
+    if (tick - (state.lastIdleTalkTick ?? -9999) > 400) {
+      state.lastIdleTalkTick = tick;
+      say(borya, "mcfriend.idle", { cooldownTicks: 200 });
+    }
+  }
+
+  if (!state.fainted && !state.sleeping && !state.activeOrder) {
+    if (isAngry(state, tick)) state.task = "angry";
+    else if (state.afk) state.task = "afk";
+    else if (!state.trustReady) state.task = "watching";
+    else if (state.mode === "follow") state.task = "follow";
+    else if (state.homePos && dist(borya.location, state.homePos) <= 10) state.task = "at_home";
+    else state.task = "idle";
+  }
+
+  if (tick % 100 === 0) {
+    saveState();
+  }
+}
+
+export function recoverBorya(player, teleportToPlayer = true) {
+  const state = getState();
+  if (state.leftForever) {
+    player.sendMessage("\u00A7cBorya left this world permanently after being walled in repeatedly.");
+    return false;
+  }
+
+  let borya = findBoryaEntity(state);
+  if (!borya) {
+    const spot = findSafeSpotNear(player.dimension, player.location);
+    try {
+      borya = player.dimension.spawnEntity(BORYA_ENTITY_ID, spot);
+      borya.addTag(BORYA_TAG);
+      borya.nameTag = "Borya";
+      const tame = borya.getComponent(EntityComponentTypes.Tameable);
+      if (tame) tame.tame(player);
+      state.entityId = borya.id;
+      state.spawnedOnce = true;
+    } catch {
+      player.sendMessage("\u00A7cCould not wake or summon Borya right here.");
+      return false;
+    }
+  }
+
+  const wasSleepingOrFainted = state.fainted || state.sleeping;
+  state.fainted = false;
+  state.sleeping = false;
+  state.tired = false;
+  state.activeOrder = null;
+  state.angryUntilTick = -1;
+  state.meatStolen = false;
+  state.mode = "follow";
+  state.task = "follow";
+  state.meters.energy = Math.max(state.meters.energy, 6.0);
+  state.meters.hunger = Math.max(state.meters.hunger, 5.0);
+
+  if (teleportToPlayer) {
+    const safe = findSafeSpotNear(player.dimension, player.location);

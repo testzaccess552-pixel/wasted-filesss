@@ -1,4 +1,24 @@
-# BehaviorPack/entities/borya.behavior.json lines 501-682
+# BehaviorPack/entities/borya.behavior.json lines 501-702
+          ]
+        }
+      },
+      "borya:set_command": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_sitting",
+            "borya:pose_sleeping",
+            "borya:pose_fainted",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_free",
+            "borya:ai_stay",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
           "component_groups": [
             "borya:pose_standing",
             "borya:ai_command",

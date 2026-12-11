@@ -2468,6 +2468,264 @@ export function tickBoryaMove(tick) {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// Eye-state system: one evaluator + one transition gate (no recursive timers).
+// ---------------------------------------------------------------------------
+export const EYE_NORMAL = 0;
+export const EYE_BLINK1 = 1;
+export const EYE_BLINK2 = 2;
+export const EYE_BLINK3 = 3;
+export const EYE_HALF_LIDDED = 4;
+export const EYE_SLIT = 5;
+export const EYE_LOOK_LEFT = 6;
+export const EYE_LOOK_RIGHT = 7;
+export const EYE_UP = 8;
+export const EYE_DOWN = 9;
+export const EYE_STARSTRUCK = 10;
+export const EYE_HAPPY = 11;
+export const EYE_ANGRY = 12;
+export const EYE_SAD = 13;
+export const EYE_CURIOUS = 14;
+export const EYE_CLOSED = 15;
+
+const EYE_COOL_ITEMS = new Set([
+  "minecraft:enchanted_golden_apple", "minecraft:golden_apple", "minecraft:diamond",
+  "minecraft:emerald", "minecraft:amethyst_shard", "minecraft:netherite_scrap",
+  "minecraft:netherite_ingot", "minecraft:echo_shard", "minecraft:totem_of_undying",
+  "minecraft:name_tag", "minecraft:enchanted_book", "minecraft:cake",
+  "minecraft:honey_bottle", "minecraft:heart_of_the_sea"
+]);
+
+let lastEyeWritten = -1;
+
+function writeEye(borya, state, value) {
+  if (lastEyeWritten === value) return;
+  lastEyeWritten = value;
+  try { borya.setProperty("borya:eye", value); } catch {}
+}
+
+function startEyeTransition(borya, state, tick, target, idle = false) {
+  state.eyeTransitioning = true;
+  state.eyeTarget = target;
+  state.eyeQueued = -1;
+  state.eyeBlinkUntil = tick + 5;
+  state.eyePending = target;
+  state.eyePendingSince = tick;
+  state.eyeLastChangeTick = tick;
+  state.eye = EYE_BLINK1;
+  writeEye(borya, state, EYE_BLINK1);
+  if (idle) state.eyeIdleReturn = target;
+}
+
+export function requestEye(borya, state, target) {
+  const tick = system.currentTick;
+  if (target === state.eye && !state.eyeTransitioning) return;
+  if (target === state.eyeQueued) return;
+  if (target === EYE_CLOSED || state.eye === EYE_CLOSED) {
+    state.eyeTransitioning = false;
+    state.eyeQueued = -1;
+    state.eye = target;
+    state.eyeLastChangeTick = tick;
+    writeEye(borya, state, target);
+    return;
+  }
+  if (state.eyeTransitioning) {
+    state.eyeQueued = target;
+    return;
+  }
+  startEyeTransition(borya, state, tick, target);
+}
+
+function processEyeTransition(borya, state, tick) {
+  if (!state.eyeTransitioning) return;
+  const elapsed = tick - (state.eyeBlinkUntil - 5);
+  let frame = null;
+  if (elapsed <= 0) frame = EYE_BLINK1;
+  else if (elapsed === 1) frame = EYE_BLINK2;
+  else if (elapsed === 2) frame = EYE_BLINK3;
+  else if (elapsed === 3) frame = EYE_BLINK2;
+  else {
+    const final = state.eyeQueued >= 0 ? state.eyeQueued : state.eyeTarget;
+    state.eyeTransitioning = false;
+    state.eyeQueued = -1;
+    state.eye = final;
+    state.eyeLastChangeTick = tick;
+    writeEye(borya, state, final);
+    return;
+  }
+  state.eye = frame;
+  writeEye(borya, state, frame);
+}
+
+// Event hooks (main.js / ui.js only report; ai.js decides).
+export function noteEyeAnger(state, ticks = 200) {
+  state.eyeAngryUntil = system.currentTick + ticks;
+}
+export function noteEyeGift(state, typeId) {
+  if (EYE_COOL_ITEMS.has(typeId) || (typeId || "").includes("music_disc") ||
+      (typeId || "").includes("_flower") || (typeId || "").includes("tulip") ||
+      (typeId || "").includes("rose") || (typeId || "").includes("orchid") ||
+      (typeId || "").includes("daisy")) {
+    state.eyeStarstruckUntil = system.currentTick + 60;
+  } else {
+    state.eyeHappyUntil = system.currentTick + 40;
+  }
+}
+export function noteEyeHappy(state, ticks = 80) {
+  state.eyeHappyUntil = system.currentTick + ticks;
+}
+export function noteEyeBreak(state, ticks = 100) {
+  state.eyeAngryUntil = system.currentTick + ticks;
+}
+export function noteEyeSad(state, ticks = 100) {
+  state.eyeHappyUntil = system.currentTick - 1;
+  state.eyeAngryUntil = system.currentTick - 1;
+}
+
+function scanFrontHostile(borya, radius) {
+  try {
+    const list = borya.dimension.getEntities({
+      location: borya.location, maxDistance: radius, families: ["monster"]
+    }).slice(0, 8);
+    if (!list.length) return null;
+    let view = { x: 0, z: 1 };
+    try {
+      const v = borya.getViewDirection();
+      const len = Math.hypot(v.x, v.z) || 1;
+      view = { x: v.x / len, z: v.z / len };
+    } catch {}
+    for (const m of list) {
+      const dx = m.location.x - borya.location.x;
+      const dz = m.location.z - borya.location.z;
+      const d = Math.hypot(dx, dz) || 1;
+      if ((view.x * dx + view.z * dz) / d > 0.5) return m;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function evaluateEye(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
+  processEyeTransition(borya, state, tick);
+
+  const owner = getOwnerPlayer(state);
+  if (owner && owner.isValid) state.lastOwnerSeenTick = tick;
+  const health = (() => {
+    try {
+      const h = borya.getComponent(EntityComponentTypes.Health);
+      return h ? (h.currentValue / h.effectiveMax) : 1;
+    } catch { return 1; }
+  })();
+
+  let candidate = EYE_NORMAL;
+  let isEvent = false;
+
+  if (state.sleeping || state.fainted) {
+    candidate = EYE_CLOSED;
+  } else if (tick < state.eyeAngryUntil || state.meters.relationship < 2) {
+    candidate = EYE_ANGRY;
+  } else {
+    const hostile = scanFrontHostile(borya, 12);
+    let hostileNear = null;
+    try {
+      const list = borya.dimension.getEntities({ location: borya.location, maxDistance: 8, families: ["monster"] });
+      if (list.length) hostileNear = list[0];
+    } catch {}
+    const fightOk = Boolean(state.borya.fightUnlocked || health > 0.5);
+    if (hostile && fightOk) {
+      candidate = EYE_SLIT;
+    } else if (tick < state.eyeStarstruckUntil) {
+      candidate = EYE_STARSTRUCK;
+      isEvent = true;
+    } else {
+      let sad = health < 0.4;
+      if (!sad && hostileNear && (!state.borya.fightUnlocked || health < 0.5)) sad = true;
+      if (!sad && state.meters.hunger < 3) sad = true;
+      if (!sad && state.meters.relationship < 3) sad = true;
+      if (!sad && tick < state.eyeSadUntil) sad = true;
+      if (!sad) {
+        try {
+          const tod = world.getTimeOfDay();
+          if (tod >= 12000 && isRaining(borya.dimension)) sad = true;
+        } catch {}
+      }
+      if (!sad && owner && owner.isValid) {
+        if (tick - (state.lastOwnerSeenTick || 0) > 1200) sad = true;
+      }
+      if (sad) {
+        candidate = EYE_SAD;
+      } else if (tick < state.eyeHappyUntil ||
+                 (state.meters.relationship >= 7 && owner && owner.isValid &&
+                  dist(owner.location, borya.location) < 6)) {
+        candidate = EYE_HAPPY;
+      } else {
+        let curious = false;
+        if (owner && owner.isValid && dist(owner.location, borya.location) < 4) curious = true;
+        if (!curious) {
+          try {
+            const others = world.getAllPlayers().filter(p => p.id !== owner?.id);
+            if (others.some(p => p.isValid && dist(p.location, borya.location) < 8)) curious = true;
+          } catch {}
+        }
+        if (!curious && owner && owner.isValid) {
+          try {
+            const inv = owner.getComponent(EntityComponentTypes.Inventory);
+            const held = inv?.container?.getItem(owner.selectedSlotIndex);
+            const tid = held?.typeId;
+            if (tid && tid !== state.eyeLastSeenItem) {
+              state.eyeLastSeenItem = tid;
+              state.eyeLastSeenItemTick = tick;
+              curious = true;
+            }
+          } catch {}
+        }
+        if (curious) {
+          candidate = EYE_CURIOUS;
+        } else if (state.tired || state.meters.energy < 3 || tick < state.eyeJustWokeUntil) {
+          candidate = EYE_HALF_LIDDED;
+        } else {
+          const fastMoving = owner && owner.isValid ? dist(owner.location, borya.location) > 8 : false;
+          const busy = Boolean(state.activeOrder) || fastMoving;
+          let yaw = 0, pitch = 0;
+          try {
+            yaw = borya.getProperty("borya:look_yaw") || 0;
+            pitch = borya.getProperty("borya:look_pitch") || 0;
+          } catch {}
+          if (!busy && (Math.abs(yaw) >= 14 || Math.abs(pitch) >= 8)) {
+            if (Math.abs(yaw) / 14 > Math.abs(pitch) / 8) candidate = yaw > 0 ? EYE_LOOK_LEFT : EYE_LOOK_RIGHT;
+            else candidate = pitch > 0 ? EYE_UP : EYE_DOWN;
+          } else {
+            candidate = EYE_NORMAL;
+          }
+        }
+      }
+    }
+  }
+
+  if (!state.eyeTransitioning && state.eye <= EYE_BLINK3 && candidate === state.eye) {
+    if (tick >= (state.eyeNextIdleBlink || 0)) {
+      state.eyeNextIdleBlink = tick + 80 + Math.floor(Math.random() * 60);
+      startEyeTransition(borya, state, tick, state.eye, true);
+      return;
+    }
+  }
+
+  if (candidate !== state.eye) {
+    if (isEvent || candidate === EYE_CLOSED || tick - state.eyeLastChangeTick >= 10) {
+      if (candidate !== state.eyePending) {
+        state.eyePending = candidate;
+        state.eyePendingSince = tick;
+      }
+      if (isEvent || tick - state.eyePendingSince >= 10) {
+        requestEye(borya, state, candidate);
+      }
+    }
+  }
+}
+
 export function tickBoryaFast(tick) {
   const state = getState();
   if (state.leftForever) return;
@@ -2483,6 +2741,9 @@ export function tickBoryaFast(tick) {
 
   if (tick % 20 === 0) {
     handleBoryaDroppedItems(borya, state, tick);
+  }
+  if (tick % 10 === 0) {
+    evaluateEye(borya, state, tick);
   }
 
   // Phase 2: notice when the player stops moving for a while.
@@ -2581,6 +2842,7 @@ function checkWallingTrap(borya, state, owner, tick) {
     state.walledCount += 1;
     state.meters.relationship = clampMeter(state.meters.relationship - 2.0);
     state.angryUntilTick = tick + 600;
+    try { noteEyeAnger(state, 600); } catch {}
     if (state.walledCount === 1) {
       say(borya, "walled_warn", { mad: true, cooldownTicks: 40 });
       if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.walled.warn"] || "Warning: wall Borya in one more time and he will leave you forever."));
@@ -2831,6 +3093,7 @@ export function tickBoryaSlow(tick) {
       state.tired = false;
       state.task = "idle";
       syncBoryaBehavior(borya, state);
+      state.eyeJustWokeUntil = system.currentTick + 120;
       say(borya, "woke_faint");
     }
   } else if (state.sleeping) {
@@ -2843,6 +3106,7 @@ export function tickBoryaSlow(tick) {
       state.tired = false;
       state.task = "idle";
       syncBoryaBehavior(borya, state);
+      state.eyeJustWokeUntil = system.currentTick + 120;
       say(borya, "morning", { cooldownTicks: 600 });
     }
   } else {

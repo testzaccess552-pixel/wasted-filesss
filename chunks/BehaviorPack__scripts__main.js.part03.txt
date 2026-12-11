@@ -1,4 +1,17 @@
-# BehaviorPack/scripts/main.js lines 501-546
+# BehaviorPack/scripts/main.js lines 501-560
+          else {
+            arrowItem.amount -= 1;
+            container.setItem(arrowSlot, arrowItem);
+          }
+          const spawnAt = {
+            x: borya.location.x,
+            y: borya.location.y + 1.4,
+            z: borya.location.z
+          };
+          const dx = target.location.x - spawnAt.x;
+          const dy = (target.location.y + 1.0) - spawnAt.y;
+          const dz = target.location.z - spawnAt.z;
+          const len = Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
           const arrow = borya.dimension.spawnEntity("minecraft:arrow", spawnAt);
           arrow.applyImpulse({ x: (dx / len) * 2.1, y: (dy / len) * 2.1 + 0.15, z: (dz / len) * 2.1 });
           playBoryaSound(borya, "random.bow");
@@ -24,6 +37,7 @@
         if (thief) {
           state.lastHuntedPos = null;
           state.meatStolen = true;
+          try { noteEyeAnger(state, 600); } catch {}
           state.meters.relationship = clampMeter(state.meters.relationship - 2.0);
           state.angryUntilTick = tick + 1200;
           syncBoryaBehavior(borya, state);

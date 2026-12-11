@@ -38,17 +38,26 @@
         "borya:look_yaw": {
           "type": "float",
           "range": [
-            -90,
-            90
+            -90.0,
+            90.0
           ],
-          "default": 0,
+          "default": 0.0,
           "client_sync": true
         },
         "borya:look_pitch": {
           "type": "float",
           "range": [
-            -45,
-            45
+            -45.0,
+            45.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "borya:eye": {
+          "type": "int",
+          "range": [
+            0,
+            15
           ],
           "default": 0,
           "client_sync": true
@@ -240,12 +249,3 @@
                   }
                 ]
               },
-              "max_dist": 14.0
-            }
-          ]
-        }
-      },
-      "borya:combat_disabled": {},
-      "borya:avoid_creeper": {
-        "minecraft:behavior.avoid_mob_type": {
-          "priority": 5,

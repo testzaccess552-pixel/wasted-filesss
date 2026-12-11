@@ -39,7 +39,8 @@ import {
   isRaining,
   isUnderground,
   giftReaction,
-  dist
+  dist,
+  noteEyeGift
 } from "./ai.js";
 
 const EARLY_TRUST_REFUSALS = [
@@ -486,6 +487,7 @@ export async function openActionWheel(player) {
       say(borya, "fight_gear_got", { cooldownTicks: 10 });
     } else {
       const reaction = giftReaction(item.typeId);
+      try { noteEyeGift(state, item.typeId); } catch {}
       say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 10 });
     }
     return;

@@ -219,33 +219,33 @@ export function tickBoryaMove(tick) {
   }
 }
 
-export function tickBoryaFast(tick) {
-  const state = getState();
-  if (state.leftForever) return;
-  const owner = getOwnerPlayer(state);
-  const borya = findBoryaEntity(state);
 
-  if (!borya) {
-    if (owner && !state.spawnedOnce) {
-      ensureBoryaSpawned(owner);
-    }
-    return;
-  }
+// ---------------------------------------------------------------------------
+// Eye-state system: one evaluator + one transition gate (no recursive timers).
+// ---------------------------------------------------------------------------
+export const EYE_NORMAL = 0;
+export const EYE_BLINK1 = 1;
+export const EYE_BLINK2 = 2;
+export const EYE_BLINK3 = 3;
+export const EYE_HALF_LIDDED = 4;
+export const EYE_SLIT = 5;
+export const EYE_LOOK_LEFT = 6;
+export const EYE_LOOK_RIGHT = 7;
+export const EYE_UP = 8;
+export const EYE_DOWN = 9;
+export const EYE_STARSTRUCK = 10;
+export const EYE_HAPPY = 11;
+export const EYE_ANGRY = 12;
+export const EYE_SAD = 13;
+export const EYE_CURIOUS = 14;
+export const EYE_CLOSED = 15;
 
-  if (tick % 20 === 0) {
-    handleBoryaDroppedItems(borya, state, tick);
-  }
+const EYE_COOL_ITEMS = new Set([
+  "minecraft:enchanted_golden_apple", "minecraft:golden_apple", "minecraft:diamond",
+  "minecraft:emerald", "minecraft:amethyst_shard", "minecraft:netherite_scrap",
+  "minecraft:netherite_ingot", "minecraft:echo_shard", "minecraft:totem_of_undying",
+  "minecraft:name_tag", "minecraft:enchanted_book", "minecraft:cake",
+  "minecraft:honey_bottle", "minecraft:heart_of_the_sea"
+]);
 
-  // Phase 2: notice when the player stops moving for a while.
-  tickAfkWatch(borya, state, owner, tick);
-
-  // Water rescue / fainting drowning
-  try {
-    const blk = borya.dimension.getBlock({
-      x: Math.floor(borya.location.x),
-      y: Math.floor(borya.location.y),
-      z: Math.floor(borya.location.z)
-    });
-    if (blk && blk.typeId.includes("water")) {
-      if (state.fainted) {
-        sayText(borya, LANG["mcfriend.faint.water"] || "Borya fainted in the water! Pull him out or he will drown!", {
+let lastEyeWritten = -1;

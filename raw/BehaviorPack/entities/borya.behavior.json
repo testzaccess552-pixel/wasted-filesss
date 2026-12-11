@@ -37,17 +37,26 @@
         "borya:look_yaw": {
           "type": "float",
           "range": [
-            -90,
-            90
+            -90.0,
+            90.0
           ],
-          "default": 0,
+          "default": 0.0,
           "client_sync": true
         },
         "borya:look_pitch": {
           "type": "float",
           "range": [
-            -45,
-            45
+            -45.0,
+            45.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "borya:eye": {
+          "type": "int",
+          "range": [
+            0,
+            15
           ],
           "default": 0,
           "client_sync": true
@@ -293,12 +302,24 @@
       },
       "minecraft:equippable": {
         "slots": [
-          "mainhand",
-          "offhand",
-          "head",
-          "chest",
-          "legs",
-          "feet"
+          {
+            "slot": "mainhand"
+          },
+          {
+            "slot": "offhand"
+          },
+          {
+            "slot": "head"
+          },
+          {
+            "slot": "chest"
+          },
+          {
+            "slot": "legs"
+          },
+          {
+            "slot": "feet"
+          }
         ]
       },
       "minecraft:behavior.equip_item": {
@@ -364,7 +385,6 @@
       "minecraft:lookat": {
         "search_radius": 6,
         "set_target": false,
-        "max_head_y_rotation": 35,
         "look_cooldown": [
           4.0,
           8.0

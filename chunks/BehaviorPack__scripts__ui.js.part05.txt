@@ -1,4 +1,6 @@
-# BehaviorPack/scripts/ui.js lines 1001-1076
+# BehaviorPack/scripts/ui.js lines 1001-1078
+    return;
+  }
   if (state.tired) {
     say(borya, "tired");
     player.sendMessage("\u00A7eBorya is tired and needs rest first.");

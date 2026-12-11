@@ -45,7 +45,10 @@ import {
   recoverBorya,
   setCachedWeather,
   applyKnockback,
-  dist
+  dist,
+  noteEyeAnger,
+  noteEyeHappy,
+  noteEyeBreak
 } from "./ai.js";
 import {
   openCompanionHub,
@@ -246,6 +249,3 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
   system.runTimeout(() => {
     if (!player.isValid) return;
     giveCompanionBook(player, false);
-    ensureBoryaSpawned(player);
-  }, 20);
-});

@@ -44,7 +44,10 @@ import {
   recoverBorya,
   setCachedWeather,
   applyKnockback,
-  dist
+  dist,
+  noteEyeAnger,
+  noteEyeHappy,
+  noteEyeBreak
 } from "./ai.js";
 import {
   openCompanionHub,
@@ -268,6 +271,7 @@ world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
   if (ev.target?.typeId !== BORYA_ENTITY_ID) return;
   const player = ev.player;
   if (!player || !player.isValid) return;
+  try { noteEyeHappy(getState(), 60); } catch {}
   system.run(() => {
     if (player.isSneaking) openBoryaWindow(player);
     else openActionWheel(player);
@@ -283,6 +287,13 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
   if (!borya || borya.dimension.id !== player.dimension.id) return;
   const d = dist(borya.location, ev.block.location);
   if (d > 20) return;
+  if (d <= 4 && !state.activeOrder) {
+    const now = system.currentTick;
+    if (!(state.cooldowns.eye_break && now < state.cooldowns.eye_break)) {
+      state.cooldowns.eye_break = now + 600;
+      try { noteEyeBreak(state, 100); } catch {}
+    }
+  }
 
   const id = ev.brokenBlockPermutation?.type?.id || "";
   if (LOG_BLOCKS.has(id) || id.includes("stone") || id.includes("planks") || id.includes("cobble")) {
@@ -385,6 +396,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 
   // Borya taking damage
   if (hurt && hurt.id === borya.id) {
+    try { if (ev.damageSource?.damagingEntity?.typeId === "minecraft:player") noteEyeAnger(state, 200); } catch {}
     const cause = ev.damageSource?.cause;
     try { borya.dimension.playSound("borya.hurt", borya.location, { volume: 0.8, pitch: 1.0 }); } catch {}
     if (cause === "projectile") {
@@ -436,6 +448,7 @@ world.afterEvents.entityDie.subscribe((ev) => {
   const d = dist(borya.location, dead.location);
 
   if (HOSTILE_MOBS.has(dead.typeId) && d <= 16) {
+    try { noteEyeHappy(state, 80); } catch {}
     state.trustActions += 1;
     if (state.borya.fightUnlocked) {
       awardFightXp(borya, state, 2);
@@ -523,6 +536,7 @@ system.runInterval(() => {
         if (thief) {
           state.lastHuntedPos = null;
           state.meatStolen = true;
+          try { noteEyeAnger(state, 600); } catch {}
           state.meters.relationship = clampMeter(state.meters.relationship - 2.0);
           state.angryUntilTick = tick + 1200;
           syncBoryaBehavior(borya, state);
