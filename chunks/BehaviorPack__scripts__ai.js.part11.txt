@@ -1,4 +1,50 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+    const boryaHorizSpeed = Math.sqrt(boryaVel.x * boryaVel.x + boryaVel.z * boryaVel.z);
+
+    // Break a path through if native follow stalls while returning to you.
+    if (dOwner > 2.5) trackStuck(borya, state, tick, owner.location);
+
+    // Let native follow_owner do the navigation up close, but take over with
+    // scripted steering when Borya must catch up, sprint, or is stuck on a step.
+    const stalled = boryaHorizSpeed < 0.08;
+
+    // Task 2: while the script steers manually, gate native follow_owner /
+    // random_stroll off; restore native AI once Borya is close (hysteresis).
+    const needManual = (wantSprint && dOwner > 4.0) || dOwner > 7.0;
+    if (!manualMoveMode && needManual) {
+      manualMoveMode = true;
+      try { borya.triggerEvent("borya:set_manual"); } catch {}
+    } else if (manualMoveMode && dOwner < 3.5) {
+      manualMoveMode = false;
+      try { borya.triggerEvent("borya:set_follow"); } catch {}
+    }
+
+    if ((wantSprint && dOwner > 4.0) || dOwner > 7.0 || (stalled && dOwner > 2.5)) {
+      steerToward(borya, { x: leadX, y: owner.location.y, z: leadZ }, speed);
+    }
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Eye-state system: one evaluator + one transition gate (no recursive timers).
+// ---------------------------------------------------------------------------
+export const EYE_NORMAL = 0;
+export const EYE_BLINK1 = 1;
+export const EYE_BLINK2 = 2;
+export const EYE_BLINK3 = 3;
+export const EYE_HALF_LIDDED = 4;
+export const EYE_SLIT = 5;
+export const EYE_LOOK_LEFT = 6;
+export const EYE_LOOK_RIGHT = 7;
+export const EYE_UP = 8;
+export const EYE_DOWN = 9;
+export const EYE_STARSTRUCK = 10;
+export const EYE_HAPPY = 11;
+export const EYE_ANGRY = 12;
+export const EYE_SAD = 13;
+export const EYE_CURIOUS = 14;
+export const EYE_CLOSED = 15;
 
 const EYE_COOL_ITEMS = new Set([
   "minecraft:enchanted_golden_apple", "minecraft:golden_apple", "minecraft:diamond",
@@ -161,7 +207,8 @@ export function evaluateEye(borya, state, tick) {
 
   if (state.sleeping || state.fainted) {
     candidate = EYE_CLOSED;
-  } else if (tick < state.eyeAngryUntil || state.meters.relationship < 2) {
+  } else if (tick < state.eyeAngryUntil ||
+             (state.meters.relationship < 2 && tick >= state.eyeStarstruckUntil && tick >= state.eyeHappyUntil)) {
     candidate = EYE_ANGRY;
   } else if (tick < state.eyeSlitUntil) {
     candidate = EYE_SLIT;
@@ -202,50 +249,3 @@ export function evaluateEye(borya, state, tick) {
     return;
   }
 
-  if (candidate === state.eye) {
-    state.eyeStableSince = tick;
-    state.eyeStableCandidate = candidate;
-    return;
-  }
-
-  // Immediate for events/closed; otherwise require stability + min dwell.
-  if (isEvent || candidate === EYE_CLOSED) {
-    requestEye(borya, state, candidate);
-    state.eyeStableSince = tick;
-    state.eyeStableCandidate = candidate;
-    return;
-  }
-  if (state.eyeStableCandidate !== candidate) {
-    state.eyeStableCandidate = candidate;
-    state.eyeStableSince = tick;
-    return;
-  }
-  const dwellOk = tick - state.eyeLastChangeTick >= 40;
-  const stableOk = tick - state.eyeStableSince >= 10;
-  if (dwellOk && stableOk) {
-    requestEye(borya, state, candidate);
-  }
-}
-
-export function tickBoryaFast(tick) {
-  const state = getState();
-  if (state.leftForever) return;
-  const owner = getOwnerPlayer(state);
-  const borya = findBoryaEntity(state);
-
-  if (!borya) {
-    if (owner && !state.spawnedOnce) {
-      ensureBoryaSpawned(owner);
-    }
-    return;
-  }
-
-  if (tick % 20 === 0) {
-    handleBoryaDroppedItems(borya, state, tick);
-  }
-  if (tick % 10 === 0) {
-    evaluateEye(borya, state, tick);
-  }
-  if (tick % 20 === 0) {
-    writeEye(borya, state, state.eye, true);
-  }

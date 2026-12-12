@@ -238,6 +238,7 @@ export function handleBoryaDroppedItems(borya, state, tick) {
 
     const typeId = stack.typeId;
     try { ent.remove(); } catch {}
+    try { noteEyeGift(state, typeId); } catch {}
 
     if (FOOD_VALUES[typeId]) {
       if (state.meatStolen) {
@@ -248,4 +249,3 @@ export function handleBoryaDroppedItems(borya, state, tick) {
         });
       } else {
         say(borya, "hunger_thanks", { cooldownTicks: 60 });
-      }

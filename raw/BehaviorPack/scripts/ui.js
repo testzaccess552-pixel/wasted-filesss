@@ -726,6 +726,7 @@ async function openGiveFromInventory(player, borya, state) {
       }
     } else {
       pInv.setItem(chosen.slot, undefined);
+      try { noteEyeGift(state, chosen.item.typeId); } catch {}
       player.sendMessage(`\u00A7aGave ${formatItemName(chosen.item.typeId)} to Borya!`);
     }
   }

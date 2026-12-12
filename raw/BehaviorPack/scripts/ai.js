@@ -1737,6 +1737,7 @@ export function handleBoryaDroppedItems(borya, state, tick) {
 
     const typeId = stack.typeId;
     try { ent.remove(); } catch {}
+    try { noteEyeGift(state, typeId); } catch {}
 
     if (FOOD_VALUES[typeId]) {
       if (state.meatStolen) {
@@ -2367,6 +2368,51 @@ function stepActiveOrder(borya, state, tick) {
 /**
  * Per-tick smooth movement loop for active orders, bed walking, and follow catch-up.
  */
+const gazeState = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, holdUntil: 0 };
+const GAZE_SAFE = (e, v) => { try { e.setProperty(v[0], v[1]); } catch {} };
+export function tickGaze(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
+  const sleeping = Boolean(state && (state.fainted || state.sleeping));
+  let owner = null;
+  try { owner = getOwnerPlayer(state); } catch {}
+  if (sleeping) {
+    gazeState.targetYaw = 0;
+    gazeState.targetPitch = 0;
+  } else if (tick >= (gazeState.holdUntil || 0)) {
+    const r = Math.random();
+    if (owner && owner.isValid && r < 0.4) {
+      try {
+        const dx = owner.location.x - borya.location.x;
+        const dz = owner.location.z - borya.location.z;
+        const dy = (owner.location.y + 1.6) - (borya.location.y + 1.5);
+        const yaw = Math.atan2(-dx, dz) * 180 / Math.PI;
+        const pitch = Math.atan2(dy, Math.hypot(dx, dz) || 1) * 180 / Math.PI;
+        gazeState.targetYaw = Math.max(-30, Math.min(30, yaw));
+        gazeState.targetPitch = Math.max(-10, Math.min(10, pitch));
+      } catch {}
+      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 100);
+    } else if (r < 0.75) {
+      gazeState.targetYaw = (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 20);
+      gazeState.targetPitch = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 7);
+      gazeState.holdUntil = tick + 60 + Math.floor(Math.random() * 140);
+    } else {
+      gazeState.targetYaw = 0;
+      gazeState.targetPitch = 0;
+      gazeState.holdUntil = tick + 60 + Math.floor(Math.random() * 140);
+    }
+  }
+  gazeState.yaw += Math.max(-1.5, Math.min(1.5, (gazeState.targetYaw || 0) - gazeState.yaw));
+  gazeState.pitch += Math.max(-0.8, Math.min(0.8, (gazeState.targetPitch || 0) - gazeState.pitch));
+  gazeState.yaw = Math.max(-30, Math.min(30, gazeState.yaw));
+  gazeState.pitch = Math.max(-10, Math.min(10, gazeState.pitch));
+  const ry = Math.round(gazeState.yaw * 10) / 10;
+  const rp = Math.round(gazeState.pitch * 10) / 10;
+  let curY = 0, curP = 0;
+  try { curY = borya.getProperty("borya:look_yaw") || 0; curP = borya.getProperty("borya:look_pitch") || 0; } catch {}
+  if (Math.abs(ry - curY) >= 0.1) GAZE_SAFE(borya, ["borya:look_yaw", ry]);
+  if (Math.abs(rp - curP) >= 0.1) GAZE_SAFE(borya, ["borya:look_pitch", rp]);
+}
+
 export function tickBoryaMove(tick) {
   const state = getState();
   if (state.leftForever) return;
@@ -2660,7 +2706,8 @@ export function evaluateEye(borya, state, tick) {
 
   if (state.sleeping || state.fainted) {
     candidate = EYE_CLOSED;
-  } else if (tick < state.eyeAngryUntil || state.meters.relationship < 2) {
+  } else if (tick < state.eyeAngryUntil ||
+             (state.meters.relationship < 2 && tick >= state.eyeStarstruckUntil && tick >= state.eyeHappyUntil)) {
     candidate = EYE_ANGRY;
   } else if (tick < state.eyeSlitUntil) {
     candidate = EYE_SLIT;

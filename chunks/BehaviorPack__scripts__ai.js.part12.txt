@@ -1,4 +1,51 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+  if (candidate === state.eye) {
+    state.eyeStableSince = tick;
+    state.eyeStableCandidate = candidate;
+    return;
+  }
+
+  // Immediate for events/closed; otherwise require stability + min dwell.
+  if (isEvent || candidate === EYE_CLOSED) {
+    requestEye(borya, state, candidate);
+    state.eyeStableSince = tick;
+    state.eyeStableCandidate = candidate;
+    return;
+  }
+  if (state.eyeStableCandidate !== candidate) {
+    state.eyeStableCandidate = candidate;
+    state.eyeStableSince = tick;
+    return;
+  }
+  const dwellOk = tick - state.eyeLastChangeTick >= 40;
+  const stableOk = tick - state.eyeStableSince >= 10;
+  if (dwellOk && stableOk) {
+    requestEye(borya, state, candidate);
+  }
+}
+
+export function tickBoryaFast(tick) {
+  const state = getState();
+  if (state.leftForever) return;
+  const owner = getOwnerPlayer(state);
+  const borya = findBoryaEntity(state);
+
+  if (!borya) {
+    if (owner && !state.spawnedOnce) {
+      ensureBoryaSpawned(owner);
+    }
+    return;
+  }
+
+  if (tick % 20 === 0) {
+    handleBoryaDroppedItems(borya, state, tick);
+  }
+  if (tick % 10 === 0) {
+    evaluateEye(borya, state, tick);
+  }
+  if (tick % 20 === 0) {
+    writeEye(borya, state, state.eye, true);
+  }
 
   // Phase 2: notice when the player stops moving for a while.
   tickAfkWatch(borya, state, owner, tick);
@@ -202,50 +249,3 @@ let expressionHold = 0;
 export function setExpression(borya, value, ticks = 40) {
   vibeState.expression = value;
   setPropertySafe(borya, "borya:expression", value);
-  expressionHold = ticks;
-}
-
-export function getExpression() {
-  return vibeState.expression;
-}
-
-/**
- * Ambient behaviour: blinks, idle glances, short natural crouches and the
- * matching face expression. Runs with the slow (20-tick) loop.
- */
-export function tickAmbience(borya, state, tick) {
-  if (!borya || !borya.isValid) return;
-  const owner = getOwnerPlayer(state);
-  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping;
-
-  // --- stance -----------------------------------------------------------
-  if (!busy && tick >= vibeState.crouchUntil && Math.random() < 0.12) {
-    vibeState.crouchUntil = tick + 30 + Math.floor(Math.random() * 40);
-  }
-  const crouching = !busy && tick < vibeState.crouchUntil;
-  state.crouching = crouching;
-  setPropertySafe(borya, "borya:is_sneaking", crouching);
-
-  // (idle glance removed; tickGaze drives borya:look_yaw/look_pitch)
-
-  // --- blinking ---------------------------------------------------------
-  if (tick >= vibeState.nextBlink) {
-    vibeState.blinkUntil = tick + 3;
-    vibeState.nextBlink = tick + 90 + Math.floor(Math.random() * 150);
-  }
-  const blinking = tick < vibeState.blinkUntil;
-
-  // --- expression -------------------------------------------------------
-  let expr = EXPRESSION_NORMAL;
-  if (state.fainted) expr = EXPRESSION_SLEEPY;
-  else if (state.sleeping || state.tired) expr = EXPRESSION_SLEEPY;
-  else if (isAngry(state, tick)) expr = EXPRESSION_ANGRY;
-  else if (state.meters.relationship >= 6) expr = EXPRESSION_HAPPY;
-  else if (
-    owner && owner.isValid &&
-    owner.dimension.id === borya.dimension.id &&
-    dist(owner.location, borya.location) < 4
-  ) expr = EXPRESSION_CURIOUS;
-  else if (blinking) expr = EXPRESSION_BLINK;
-
-  if (expr !== EXPRESSION_BLINK && expressionHold > 0) {

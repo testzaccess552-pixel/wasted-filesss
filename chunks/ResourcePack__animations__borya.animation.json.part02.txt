@@ -1,4 +1,4 @@
-# ResourcePack/animations/borya.animation.json lines 251-500
+# ResourcePack/animations/borya.animation.json lines 251-499
           ]
         }
       }
@@ -145,13 +145,6 @@
             0,
             12
           ]
-        },
-        "head": {
-          "rotation": [
-            -6,
-            0,
-            0
-          ]
         }
       }
     },
@@ -170,13 +163,6 @@
             0,
             0,
             -18
-          ]
-        },
-        "head": {
-          "rotation": [
-            4,
-            0,
-            0
           ]
         }
       }
@@ -197,13 +183,6 @@
             1,
             1
           ]
-        },
-        "head": {
-          "rotation": [
-            8,
-            0,
-            0
-          ]
         }
       }
     },
@@ -215,13 +194,6 @@
             0,
             0,
             14
-          ]
-        },
-        "head": {
-          "rotation": [
-            -4,
-            6,
-            0
           ]
         }
       }
@@ -249,3 +221,30 @@
                 -90.0,
                 0.0,
                 0.0
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animation.borya.eyes": {
+      "loop": true,
+      "bones": {
+        "pupil_left": {
+          "position": [
+            "math.sin(query.anim_time * 180) * 0.5",
+            0.0,
+            0.0
+          ]
+        },
+        "pupil_right": {
+          "position": [
+            "math.sin(query.anim_time * 180) * 0.5",
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}

@@ -71,8 +71,8 @@
     {
       "path": "BehaviorPack/scripts/ai.js",
       "kind": "text",
-      "bytes": 113742,
-      "lines": 3278,
+      "bytes": 116182,
+      "lines": 3325,
       "raw": "raw/BehaviorPack/scripts/ai.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ai.js.part01.txt",
@@ -151,8 +151,8 @@
     {
       "path": "BehaviorPack/scripts/ui.js",
       "kind": "text",
-      "bytes": 40749,
-      "lines": 1078,
+      "bytes": 40812,
+      "lines": 1079,
       "raw": "raw/BehaviorPack/scripts/ui.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ui.js.part01.txt",
@@ -185,13 +185,12 @@
     {
       "path": "ResourcePack/animations/borya.animation.json",
       "kind": "text",
-      "bytes": 10297,
-      "lines": 527,
+      "bytes": 9859,
+      "lines": 499,
       "raw": "raw/ResourcePack/animations/borya.animation.json",
       "chunks": [
         "chunks/ResourcePack__animations__borya.animation.json.part01.txt",
-        "chunks/ResourcePack__animations__borya.animation.json.part02.txt",
-        "chunks/ResourcePack__animations__borya.animation.json.part03.txt"
+        "chunks/ResourcePack__animations__borya.animation.json.part02.txt"
       ]
     },
     {

@@ -1,4 +1,51 @@
-# BehaviorPack/scripts/ai.js lines 3251-3278
+# BehaviorPack/scripts/ai.js lines 3251-3325
+    if (tick - (state.lastIdleTalkTick ?? -9999) > 400) {
+      state.lastIdleTalkTick = tick;
+      say(borya, "mcfriend.idle", { cooldownTicks: 200 });
+    }
+  }
+
+  if (!state.fainted && !state.sleeping && !state.activeOrder) {
+    if (isAngry(state, tick)) state.task = "angry";
+    else if (state.afk) state.task = "afk";
+    else if (!state.trustReady) state.task = "watching";
+    else if (state.mode === "follow") state.task = "follow";
+    else if (state.homePos && dist(borya.location, state.homePos) <= 10) state.task = "at_home";
+    else state.task = "idle";
+  }
+
+  if (tick % 100 === 0) {
+    saveState();
+  }
+}
+
+export function recoverBorya(player, teleportToPlayer = true) {
+  const state = getState();
+  if (state.leftForever) {
+    player.sendMessage("\u00A7cBorya left this world permanently after being walled in repeatedly.");
+    return false;
+  }
+
+  let borya = findBoryaEntity(state);
+  if (!borya) {
+    const spot = findSafeSpotNear(player.dimension, player.location);
+    try {
+      borya = player.dimension.spawnEntity(BORYA_ENTITY_ID, spot);
+      borya.addTag(BORYA_TAG);
+      borya.nameTag = "Borya";
+      const tame = borya.getComponent(EntityComponentTypes.Tameable);
+      if (tame) tame.tame(player);
+      state.entityId = borya.id;
+      state.spawnedOnce = true;
+    } catch {
+      player.sendMessage("\u00A7cCould not wake or summon Borya right here.");
+      return false;
+    }
+  }
+
+  const wasSleepingOrFainted = state.fainted || state.sleeping;
+  state.fainted = false;
+  state.sleeping = false;
   state.tired = false;
   state.activeOrder = null;
   state.angryUntilTick = -1;

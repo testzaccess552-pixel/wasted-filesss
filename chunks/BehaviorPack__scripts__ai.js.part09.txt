@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+
   if (order.stage === "break") {
     // Physically break the table with repeated swings, then take it back.
     if (tick - order.actionTick < SWING_INTERVAL) return;
@@ -248,4 +249,3 @@ function stepActiveOrder(borya, state, tick) {
       });
       if (!found) {
         if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
-        sayText(borya, "I don't see any ores I can mine right here â€” lead me closer to a vein!", {

@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+      }
       if (state.meters.hunger < 8.5) {
         feedBoryaFromBag(borya, state);
       }
@@ -248,4 +249,3 @@ function stepCraftingOrder(borya, state, order, tick) {
     order.breakSwings = 0;
     return;
   }
-

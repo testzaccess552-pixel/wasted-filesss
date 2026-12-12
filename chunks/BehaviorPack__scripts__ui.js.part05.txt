@@ -1,4 +1,5 @@
-# BehaviorPack/scripts/ui.js lines 1001-1078
+# BehaviorPack/scripts/ui.js lines 1001-1079
+    say(borya, "angry_refuse", { mad: true });
     return;
   }
   if (state.tired) {
