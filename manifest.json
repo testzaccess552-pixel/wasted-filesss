@@ -71,8 +71,8 @@
     {
       "path": "BehaviorPack/scripts/ai.js",
       "kind": "text",
-      "bytes": 114645,
-      "lines": 3292,
+      "bytes": 115793,
+      "lines": 3313,
       "raw": "raw/BehaviorPack/scripts/ai.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ai.js.part01.txt",
@@ -227,7 +227,7 @@
     {
       "path": "ResourcePack/models/entity/borya.geo.json",
       "kind": "text",
-      "bytes": 14618,
+      "bytes": 14617,
       "lines": 736,
       "raw": "raw/ResourcePack/models/entity/borya.geo.json",
       "chunks": [

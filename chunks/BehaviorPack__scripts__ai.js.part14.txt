@@ -1,4 +1,25 @@
-# BehaviorPack/scripts/ai.js lines 3251-3292
+# BehaviorPack/scripts/ai.js lines 3251-3313
+    else state.task = "idle";
+  }
+
+  if (tick % 100 === 0) {
+    saveState();
+  }
+}
+
+export function recoverBorya(player, teleportToPlayer = true) {
+  const state = getState();
+  if (state.leftForever) {
+    player.sendMessage("\u00A7cBorya left this world permanently after being walled in repeatedly.");
+    return false;
+  }
+
+  let borya = findBoryaEntity(state);
+  if (!borya) {
+    const spot = findSafeSpotNear(player.dimension, player.location);
+    try {
+      borya = player.dimension.spawnEntity(BORYA_ENTITY_ID, spot);
+      borya.addTag(BORYA_TAG);
       borya.nameTag = "Borya";
       const tame = borya.getComponent(EntityComponentTypes.Tameable);
       if (tame) tame.tame(player);

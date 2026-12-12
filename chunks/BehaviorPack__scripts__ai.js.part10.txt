@@ -115,6 +115,8 @@ export function tickBoryaMove(tick) {
   if (state.leftForever) return;
   const borya = findBoryaEntity(state);
   if (!borya) return;
+  processEyeTransition(borya, state, tick);
+  tickGaze(borya, state, tick);
 
   if (state.activeOrder) {
     stepActiveOrder(borya, state, tick);
@@ -247,5 +249,3 @@ const EYE_COOL_ITEMS = new Set([
   "minecraft:name_tag", "minecraft:enchanted_book", "minecraft:cake",
   "minecraft:honey_bottle", "minecraft:heart_of_the_sea"
 ]);
-
-let lastEyeWritten = -1;

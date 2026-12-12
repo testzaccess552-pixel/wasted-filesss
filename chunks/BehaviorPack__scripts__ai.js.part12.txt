@@ -1,7 +1,27 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+      const dy = (owner.location.y + 1.6) - (borya.location.y + 1.6);
+      const yaw = Math.atan2(-dx, dz) * 180 / Math.PI;
+      const pitch = Math.atan2(dy, Math.hypot(dx, dz) || 1) * 180 / Math.PI;
+      gazeState.targetYaw = Math.max(-30, Math.min(30, yaw));
+      gazeState.targetPitch = Math.max(-10, Math.min(10, pitch));
+      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 160);
+    } else if (r < 0.67) {
+      // random direction
+      gazeState.targetYaw = (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 18);
+      gazeState.targetPitch = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
+      gazeState.holdUntil = tick + 100 + Math.floor(Math.random() * 200);
+    } else if (r < 0.87) {
+      // hold current
+      gazeState.targetYaw = gazeState.yaw;
+      gazeState.targetPitch = gazeState.pitch;
+      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 160);
+    } else {
       gazeState.targetYaw = 0;
       gazeState.targetPitch = 0;
-      gazeState.holdUntil = tick + 100 + Math.floor(Math.random() * 200);
+      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 160);
+    }
+    if (Math.random() < 0.10) {
+      gazeState.holdUntil = tick + 300 + Math.floor(Math.random() * 300);
     }
   }
   gazeState.yaw += Math.max(-1.5, Math.min(1.5, gazeState.targetYaw - gazeState.yaw));
@@ -30,10 +50,11 @@ export function tickBoryaFast(tick) {
   if (tick % 20 === 0) {
     handleBoryaDroppedItems(borya, state, tick);
   }
-  processEyeTransition(borya, state, tick);
-  tickGaze(borya, state, tick);
   if (tick % 10 === 0) {
     evaluateEye(borya, state, tick);
+  }
+  if (tick % 20 === 0) {
+    writeEye(borya, state, state.eye, true);
   }
 
   // Phase 2: notice when the player stops moving for a while.
@@ -228,24 +249,3 @@ const afkState = {
   lastPos: null,
   lastMoveTick: 0
 };
-
-function setPropertySafe(entity, key, value) {
-  try { entity.setProperty(key, value); } catch {}
-}
-
-let expressionHold = 0;
-
-export function setExpression(borya, value, ticks = 40) {
-  vibeState.expression = value;
-  setPropertySafe(borya, "borya:expression", value);
-  expressionHold = ticks;
-}
-
-export function getExpression() {
-  return vibeState.expression;
-}
-
-/**
- * Ambient behaviour: blinks, idle glances, short natural crouches and the
- * matching face expression. Runs with the slow (20-tick) loop.
- */

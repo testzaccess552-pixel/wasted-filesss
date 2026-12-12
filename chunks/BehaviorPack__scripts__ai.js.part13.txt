@@ -1,4 +1,25 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+
+function setPropertySafe(entity, key, value) {
+  try { entity.setProperty(key, value); } catch {}
+}
+
+let expressionHold = 0;
+
+export function setExpression(borya, value, ticks = 40) {
+  vibeState.expression = value;
+  setPropertySafe(borya, "borya:expression", value);
+  expressionHold = ticks;
+}
+
+export function getExpression() {
+  return vibeState.expression;
+}
+
+/**
+ * Ambient behaviour: blinks, idle glances, short natural crouches and the
+ * matching face expression. Runs with the slow (20-tick) loop.
+ */
 export function tickAmbience(borya, state, tick) {
   if (!borya || !borya.isValid) return;
   const owner = getOwnerPlayer(state);
@@ -228,24 +249,3 @@ export function tickBoryaSlow(tick) {
     else if (!state.trustReady) state.task = "watching";
     else if (state.mode === "follow") state.task = "follow";
     else if (state.homePos && dist(borya.location, state.homePos) <= 10) state.task = "at_home";
-    else state.task = "idle";
-  }
-
-  if (tick % 100 === 0) {
-    saveState();
-  }
-}
-
-export function recoverBorya(player, teleportToPlayer = true) {
-  const state = getState();
-  if (state.leftForever) {
-    player.sendMessage("\u00A7cBorya left this world permanently after being walled in repeatedly.");
-    return false;
-  }
-
-  let borya = findBoryaEntity(state);
-  if (!borya) {
-    const spot = findSafeSpotNear(player.dimension, player.location);
-    try {
-      borya = player.dimension.spawnEntity(BORYA_ENTITY_ID, spot);
-      borya.addTag(BORYA_TAG);
