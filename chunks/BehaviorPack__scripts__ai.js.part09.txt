@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+  if (order.stage === "break") {
+    // Physically break the table with repeated swings, then take it back.
+    if (tick - order.actionTick < SWING_INTERVAL) return;
+    order.actionTick = tick;
+    order.breakSwings = (order.breakSwings || 0) + 1;
+    flashAction(borya, 1, SWING_INTERVAL + 1);
+    playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
+    if (order.breakSwings < SWINGS_TO_BREAK) return;
     try {
       const finalTable = dim.getBlock(order.tablePos);
       if (finalTable && finalTable.typeId === "minecraft:crafting_table") {
@@ -241,11 +249,3 @@ function stepActiveOrder(borya, state, tick) {
       if (!found) {
         if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
         sayText(borya, "I don't see any ores I can mine right here â€” lead me closer to a vein!", {
-          cooldownKey: "mine_no_vein"
-        });
-        finishOrder(borya, state, "idle");
-        return;
-      }
-      // Lava safety check around ore
-      const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-      for (const [dx, dy, dz] of dirs) {

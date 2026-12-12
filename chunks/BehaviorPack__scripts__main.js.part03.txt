@@ -1,4 +1,22 @@
-# BehaviorPack/scripts/main.js lines 501-560
+# BehaviorPack/scripts/main.js lines 501-578
+
+  // Bow attack if unlocked & holding bow
+  if (state.borya.fightUnlocked && hasFightSkill(state, "bow") && state.gear.mainhand === "minecraft:bow" && tick >= bowCooldownTick && !isAngry(state, tick)) {
+    try {
+      const mobs = borya.dimension.getEntities({ location: borya.location, maxDistance: 14 });
+      const target = mobs.find(m => m.isValid && HOSTILE_MOBS.has(m.typeId) && dist(m.location, borya.location) >= 5);
+      if (target) {
+        const container = getBoryaContainer(borya);
+        let arrowSlot = -1;
+        if (container) {
+          for (let i = 0; i < container.size; i++) {
+            const it = container.getItem(i);
+            if (it && it.typeId === "minecraft:arrow") { arrowSlot = i; break; }
+          }
+        }
+        if (arrowSlot !== -1) {
+          const arrowItem = container.getItem(arrowSlot);
+          if (arrowItem.amount <= 1) container.setItem(arrowSlot, undefined);
           else {
             arrowItem.amount -= 1;
             container.setItem(arrowSlot, arrowItem);

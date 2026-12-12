@@ -46,6 +46,8 @@ import {
   applyKnockback,
   dist,
   noteEyeAnger,
+  noteEyeSlit,
+  noteEyeCurious,
   noteEyeHappy,
   noteEyeBreak
 } from "./ai.js";
@@ -254,6 +256,14 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
 
 // 5. Using Borya's Guide & Controls book opens mobile hub
 world.afterEvents.itemUse.subscribe((ev) => {
+  try {
+    const st = getState();
+    const b = findBoryaEntity(st);
+    const pl = ev.source;
+    if (b && pl && pl.isValid && pl.dimension.id === b.dimension.id && dist(b.location, pl.location) <= 6) {
+      noteEyeCurious(st, 40);
+    }
+  } catch {}
   if (ev.itemStack?.typeId !== BOOK_ITEM_ID) return;
   const player = ev.source;
   if (player && player.typeId === "minecraft:player") {
@@ -278,6 +288,18 @@ world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
   });
 });
 
+
+world.afterEvents.playerPlaceBlock.subscribe((ev) => {
+  const state = getState();
+  if (state.leftForever) return;
+  const player = ev.player;
+  const borya = findBoryaEntity(state);
+  if (!borya || borya.dimension.id !== player.dimension.id) return;
+  if (dist(borya.location, ev.block.location) <= 6) {
+    try { noteEyeCurious(state, 40); } catch {}
+  }
+});
+
 // 7. Observe player survival & ore mining
 world.afterEvents.playerBreakBlock.subscribe((ev) => {
   const state = getState();
@@ -287,12 +309,8 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
   if (!borya || borya.dimension.id !== player.dimension.id) return;
   const d = dist(borya.location, ev.block.location);
   if (d > 20) return;
-  if (d <= 4 && !state.activeOrder) {
-    const now = system.currentTick;
-    if (!(state.cooldowns.eye_break && now < state.cooldowns.eye_break)) {
-      state.cooldowns.eye_break = now + 600;
-      try { noteEyeBreak(state, 100); } catch {}
-    }
+  if (d <= 6) {
+    try { noteEyeCurious(state, 40); } catch {}
   }
 
   const id = ev.brokenBlockPermutation?.type?.id || "";
@@ -396,7 +414,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 
   // Borya taking damage
   if (hurt && hurt.id === borya.id) {
-    try { if (ev.damageSource?.damagingEntity?.typeId === "minecraft:player") noteEyeAnger(state, 200); } catch {}
+    try { if (ev.damageSource?.damagingEntity?.typeId === "minecraft:player") noteEyeSlit(state, 60); } catch {}
     const cause = ev.damageSource?.cause;
     try { borya.dimension.playSound("borya.hurt", borya.location, { volume: 0.8, pitch: 1.0 }); } catch {}
     if (cause === "projectile") {

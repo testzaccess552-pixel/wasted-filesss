@@ -173,13 +173,13 @@ const SCRIPT_SPRINT_SPEED = 0.2806;
 const SCRIPT_COMMAND_SPEED = 0.21591;
 
 const VALUABLE_GIFT_TAGS = {
-  "minecraft:enchanted_golden_apple": "Ð·Ð°Ñ‡Ð°Ñ€Ð¾Ð²Ð°Ð½Ð½Ð¾Ðµ ÑÐ±Ð»Ð¾ÐºÐ¾",
-  "minecraft:totem_of_undying": "Ñ‚Ð¾Ñ‚ÐµÐ¼",
-  "minecraft:netherite_ingot": "Ð½ÐµÐ·ÐµÑ€Ð¸Ñ‚",
-  "minecraft:ancient_debris": "Ð½ÐµÐ·ÐµÑ€Ð¸Ñ‚",
-  "minecraft:diamond": "Ð°Ð»Ð¼Ð°Ð·",
-  "minecraft:emerald": "Ð¸Ð·ÑƒÐ¼Ñ€ÑƒÐ´",
-  "minecraft:elytra": "ÑÐ»Ð¸Ñ‚Ñ€Ñ‹"
+  "minecraft:totem_of_undying": "totem",
+  "minecraft:netherite_ingot": "netherite",
+  "minecraft:ancient_debris": "netherite",
+  "minecraft:diamond": "diamond",
+  "minecraft:emerald": "emerald",
+  "minecraft:elytra": "elytra",
+  "minecraft:heart_of_the_sea": "heart of the sea"
 };
 
 const BREAKABLE_NATURAL = new Set([

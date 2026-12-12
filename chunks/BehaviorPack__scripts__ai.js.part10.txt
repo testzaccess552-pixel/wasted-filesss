@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+          cooldownKey: "mine_no_vein"
+        });
+        finishOrder(borya, state, "idle");
+        return;
+      }
+      // Lava safety check around ore
+      const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+      for (const [dx, dy, dz] of dirs) {
         try {
           const adj = dim.getBlock({ x: found.pos.x + dx, y: found.pos.y + dy, z: found.pos.z + dz });
           if (adj && adj.typeId.includes("lava")) {
@@ -241,11 +249,3 @@ export const EYE_ANGRY = 12;
 export const EYE_SAD = 13;
 export const EYE_CURIOUS = 14;
 export const EYE_CLOSED = 15;
-
-const EYE_COOL_ITEMS = new Set([
-  "minecraft:enchanted_golden_apple", "minecraft:golden_apple", "minecraft:diamond",
-  "minecraft:emerald", "minecraft:amethyst_shard", "minecraft:netherite_scrap",
-  "minecraft:netherite_ingot", "minecraft:echo_shard", "minecraft:totem_of_undying",
-  "minecraft:name_tag", "minecraft:enchanted_book", "minecraft:cake",
-  "minecraft:honey_bottle", "minecraft:heart_of_the_sea"
-]);

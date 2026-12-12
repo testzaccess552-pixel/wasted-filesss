@@ -47,6 +47,8 @@ import {
   applyKnockback,
   dist,
   noteEyeAnger,
+  noteEyeSlit,
+  noteEyeCurious,
   noteEyeHappy,
   noteEyeBreak
 } from "./ai.js";
@@ -247,5 +249,3 @@ world.afterEvents.playerSpawn.subscribe((ev) => {
   const player = ev.player;
   if (!player || !player.isValid) return;
   system.runTimeout(() => {
-    if (!player.isValid) return;
-    giveCompanionBook(player, false);

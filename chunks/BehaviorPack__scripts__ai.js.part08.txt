@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+      if (state.meters.hunger < 8.5) {
+        feedBoryaFromBag(borya, state);
+      }
+    } else if (res.perm.category === "pickaxe") {
+      say(borya, "gift_pickaxe_thanks", { cooldownTicks: 60 });
+    } else if (res.perm.category === "axe") {
+      say(borya, "gift_axe_thanks", { cooldownTicks: 60 });
+    } else if (res.perm.category === "sword" || res.perm.category === "armor" || res.perm.category === "bow" || res.perm.category === "shield") {
       say(borya, "fight_gear_got", { cooldownTicks: 60 });
     } else {
       const reaction = giftReaction(typeId);
@@ -241,11 +249,3 @@ function stepCraftingOrder(borya, state, order, tick) {
     return;
   }
 
-  if (order.stage === "break") {
-    // Physically break the table with repeated swings, then take it back.
-    if (tick - order.actionTick < SWING_INTERVAL) return;
-    order.actionTick = tick;
-    order.breakSwings = (order.breakSwings || 0) + 1;
-    flashAction(borya, 1, SWING_INTERVAL + 1);
-    playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
-    if (order.breakSwings < SWINGS_TO_BREAK) return;

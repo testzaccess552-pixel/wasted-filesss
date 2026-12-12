@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+  const dz = loc.z - center.z;
+  const yOverlap = loc.y < by + 1 && loc.y + 1.75 > by;
+  if (Math.abs(dx) < 0.8 && Math.abs(dz) < 0.8 && yOverlap) return placementFail("self-overlap", typeId);
+
+  // One shared consume function bound to Borya's REAL storage.
+  const consumeItemFn = (tid, dryRun = false) => {
+    const container = getBoryaContainer(borya);
+    if (!container) return false;
     for (let i = 0; i < container.size; i++) {
       const it = container.getItem(i);
       if (!it || it.typeId !== tid) continue;
@@ -239,13 +247,5 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
   if (d <= REACH_HARD) {
     clearPath();
     return true;
-  }
-
-  // Fast path: the target is visible, so walk straight at it.
-  if (hasLineOfSight(dim, borya.location, center)) {
-    clearPath();
-    trackStuck(borya, state, tick, center);
-    steerToward(borya, center, speed);
-    return false;
   }
 

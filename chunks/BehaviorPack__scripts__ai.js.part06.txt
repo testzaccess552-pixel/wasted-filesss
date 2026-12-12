@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
+  // Fast path: the target is visible, so walk straight at it.
+  if (hasLineOfSight(dim, borya.location, center)) {
+    clearPath();
+    trackStuck(borya, state, tick, center);
+    steerToward(borya, center, speed);
+    return false;
+  }
+
   const key = posKey(targetPos);
   if (pathState.targetKey !== key || !pathState.path) {
     pathState.targetKey = key;
@@ -241,11 +249,3 @@ export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
       const floorFarBelow = dim.getBlock({ x: fx, y: by - 3, z: fz });
 
       if (foot && foot.isSolid && !isPassable(foot)) {
-        if (isPassable(lower) && isPassable(upper)) obstacleAhead = true;
-        else wallAhead = true;
-        break;
-      }
-      // A missing walkable floor directly ahead means a ledge/gap.
-      if (!floorBelow || (!floorBelow.isSolid && !floorBelow.isLiquid)) {
-        gapAhead = true;
-        const far2 = dim.getBlock({ x: Math.floor(loc.x + nx * 2.0), y: by - 1, z: Math.floor(loc.z + nz * 2.0) });

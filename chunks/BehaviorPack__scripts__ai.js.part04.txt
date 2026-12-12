@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 751-1000
+ */
+const stuckBreakSwings = new Map();
+function tryBreakAround(borya, state, tick, targetPos) {
+  if (state.fainted || state.sleeping) return false;
+  if (tick - stuckTracker.lastBreakTick < 10) return false;
+
+  const loc = borya.location;
+  const dim = borya.dimension;
   let dx = 0;
   let dz = 0;
   if (targetPos) {
@@ -241,11 +249,3 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
   // AABB self-overlap: Borya is 0.6 x 1.75.
   const loc = borya.location;
   const dx = loc.x - center.x;
-  const dz = loc.z - center.z;
-  const yOverlap = loc.y < by + 1 && loc.y + 1.75 > by;
-  if (Math.abs(dx) < 0.8 && Math.abs(dz) < 0.8 && yOverlap) return placementFail("self-overlap", typeId);
-
-  // One shared consume function bound to Borya's REAL storage.
-  const consumeItemFn = (tid, dryRun = false) => {
-    const container = getBoryaContainer(borya);
-    if (!container) return false;

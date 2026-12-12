@@ -1,4 +1,11 @@
-# BehaviorPack/scripts/state.js lines 251-292
+# BehaviorPack/scripts/state.js lines 251-299
+export function hasFightSkill(state, skillId) {
+  return state.fight.unlocked.includes(skillId);
+}
+
+export function hasMineSkill(state, skillId) {
+  return state.mine.unlocked.includes(skillId);
+}
 
 export function getSwordTierLimit(state) {
   let tier = 0;

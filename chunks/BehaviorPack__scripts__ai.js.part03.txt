@@ -40,11 +40,19 @@ function isPassable(blk) {
  */
 export function giftReaction(typeId) {
   if (!typeId) return { key: "gift_item", opts: { vars: { item: "that" } } };
+  const FLOWER = /(_flower|tulip|rose|orchid|daisy|poppy|dandelion|allium|aster|bluet|cornflower|lily|lilac|peony|sunflower|azalea|torchflower|pitcher)/;
+  if (FLOWER.test(typeId)) {
+    return { key: "flower_gift", opts: { vars: { item: formatItemName(typeId) } } };
+  }
+  if (typeId === "minecraft:enchanted_golden_apple") {
+    return { key: "hunger_golden_given", opts: {} };
+  }
   const tag = VALUABLE_GIFT_TAGS[typeId];
   if (tag) return { key: "gift_valuable", opts: { tag, vars: { item: formatItemName(typeId) } } };
   if (FOOD_VALUES[typeId]) return { key: "hunger_thanks", opts: {} };
   return { key: "gift_item", opts: { vars: { item: formatItemName(typeId) } } };
 }
+
 
 function isBreakableByBorya(typeId) {
   if (!typeId || typeId === "minecraft:air") return false;
@@ -241,11 +249,3 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
 
 /**
  * Breaks a blocking block in front of Borya so he can squeeze through.
- */
-const stuckBreakSwings = new Map();
-function tryBreakAround(borya, state, tick, targetPos) {
-  if (state.fainted || state.sleeping) return false;
-  if (tick - stuckTracker.lastBreakTick < 10) return false;
-
-  const loc = borya.location;
-  const dim = borya.dimension;

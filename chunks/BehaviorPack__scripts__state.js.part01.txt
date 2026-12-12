@@ -129,6 +129,13 @@ export function createDefaultState() {
     eyeNextIdleBlink: 0,
     eyeIdleReturn: 0,
     lastOwnerSeenTick: 0,
+    eyeSlitUntil: 0,
+    eyeCuriousUntil: 0,
+    eyeCuriousCooldownUntil: 0,
+    eyeHitCount: 0,
+    eyeHitTick: -9999,
+    eyeStableCandidate: 0,
+    eyeStableSince: 0,
     eyeBlinkStart: 0,
     eyeLookActive: false,
     eyeSaccadeDir: 0,
@@ -242,10 +249,3 @@ export function saveState() {
   }
 }
 
-export function hasFightSkill(state, skillId) {
-  return state.fight.unlocked.includes(skillId);
-}
-
-export function hasMineSkill(state, skillId) {
-  return state.mine.unlocked.includes(skillId);
-}

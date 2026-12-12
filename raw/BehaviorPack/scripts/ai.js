@@ -172,13 +172,13 @@ const SCRIPT_SPRINT_SPEED = 0.2806;
 const SCRIPT_COMMAND_SPEED = 0.21591;
 
 const VALUABLE_GIFT_TAGS = {
-  "minecraft:enchanted_golden_apple": "Ð·Ð°Ñ‡Ð°Ñ€Ð¾Ð²Ð°Ð½Ð½Ð¾Ðµ ÑÐ±Ð»Ð¾ÐºÐ¾",
-  "minecraft:totem_of_undying": "Ñ‚Ð¾Ñ‚ÐµÐ¼",
-  "minecraft:netherite_ingot": "Ð½ÐµÐ·ÐµÑ€Ð¸Ñ‚",
-  "minecraft:ancient_debris": "Ð½ÐµÐ·ÐµÑ€Ð¸Ñ‚",
-  "minecraft:diamond": "Ð°Ð»Ð¼Ð°Ð·",
-  "minecraft:emerald": "Ð¸Ð·ÑƒÐ¼Ñ€ÑƒÐ´",
-  "minecraft:elytra": "ÑÐ»Ð¸Ñ‚Ñ€Ñ‹"
+  "minecraft:totem_of_undying": "totem",
+  "minecraft:netherite_ingot": "netherite",
+  "minecraft:ancient_debris": "netherite",
+  "minecraft:diamond": "diamond",
+  "minecraft:emerald": "emerald",
+  "minecraft:elytra": "elytra",
+  "minecraft:heart_of_the_sea": "heart of the sea"
 };
 
 const BREAKABLE_NATURAL = new Set([
@@ -539,11 +539,19 @@ function isPassable(blk) {
  */
 export function giftReaction(typeId) {
   if (!typeId) return { key: "gift_item", opts: { vars: { item: "that" } } };
+  const FLOWER = /(_flower|tulip|rose|orchid|daisy|poppy|dandelion|allium|aster|bluet|cornflower|lily|lilac|peony|sunflower|azalea|torchflower|pitcher)/;
+  if (FLOWER.test(typeId)) {
+    return { key: "flower_gift", opts: { vars: { item: formatItemName(typeId) } } };
+  }
+  if (typeId === "minecraft:enchanted_golden_apple") {
+    return { key: "hunger_golden_given", opts: {} };
+  }
   const tag = VALUABLE_GIFT_TAGS[typeId];
   if (tag) return { key: "gift_valuable", opts: { tag, vars: { item: formatItemName(typeId) } } };
   if (FOOD_VALUES[typeId]) return { key: "hunger_thanks", opts: {} };
   return { key: "gift_item", opts: { vars: { item: formatItemName(typeId) } } };
 }
+
 
 function isBreakableByBorya(typeId) {
   if (!typeId || typeId === "minecraft:air") return false;
@@ -2556,30 +2564,53 @@ function processEyeTransition(borya, state, tick) {
 }
 
 // Event hooks (main.js / ui.js only report; ai.js decides).
+const FLOWERS = /(_flower|tulip|rose|orchid|daisy|poppy|dandelion|allium|aster|bluet|cornflower|lily|lilac|peony|sunflower|azalea|torchflower|pitcher)/;
 export function noteEyeAnger(state, ticks = 200) {
   state.eyeAngryUntil = system.currentTick + ticks;
 }
-export function noteEyeGift(state, typeId) {
-  if (EYE_COOL_ITEMS.has(typeId) || (typeId || "").includes("music_disc") ||
-      (typeId || "").includes("_flower") || (typeId || "").includes("tulip") ||
-      (typeId || "").includes("rose") || (typeId || "").includes("orchid") ||
-      (typeId || "").includes("daisy")) {
-    state.eyeStarstruckUntil = system.currentTick + 60;
+export function noteEyeSlit(state, ticks = 60) {
+  const now = system.currentTick;
+  if (now - (state.eyeHitTick || -9999) <= 200) {
+    state.eyeHitCount = (state.eyeHitCount || 0) + 1;
   } else {
-    state.eyeHappyUntil = system.currentTick + 40;
+    state.eyeHitCount = 1;
+  }
+  state.eyeHitTick = now;
+  if (state.eyeHitCount >= 2) {
+    state.eyeAngryUntil = now + 200;
+    state.eyeHitCount = 0;
+  } else {
+    state.eyeSlitUntil = now + ticks;
   }
 }
-export function noteEyeHappy(state, ticks = 80) {
+export function noteEyeCurious(state, ticks = 40) {
+  const now = system.currentTick;
+  if ((state.eyeCuriousCooldownUntil || 0) > now) return;
+  state.eyeCuriousUntil = now + ticks;
+  state.eyeCuriousCooldownUntil = now + 300 + Math.floor(Math.random() * 300); // 15-30s
+}
+export function noteEyeGift(state, typeId) {
+  const id = typeId || "";
+  const now = system.currentTick;
+  if (id === "minecraft:totem_of_undying" || id === "minecraft:netherite_ingot" ||
+      id === "minecraft:netherite_scrap" || id === "minecraft:elytra" ||
+      id === "minecraft:heart_of_the_sea") {
+    state.eyeStarstruckUntil = now + 60;
+  } else if (id === "minecraft:enchanted_golden_apple" || FLOWERS.test(id)) {
+    state.eyeHappyUntil = now + 120;
+  } else {
+    state.eyeHappyUntil = now + 100;
+  }
+}
+export function noteEyeHappy(state, ticks = 100) {
   state.eyeHappyUntil = system.currentTick + ticks;
 }
-export function noteEyeBreak(state, ticks = 100) {
-  state.eyeAngryUntil = system.currentTick + ticks;
+export function noteEyeBreak(state, ticks = 40) {
+  noteEyeCurious(state, ticks);
 }
 export function noteEyeSad(state, ticks = 100) {
-  state.eyeHappyUntil = system.currentTick - 1;
-  state.eyeAngryUntil = system.currentTick - 1;
+  state.eyeSadUntil = system.currentTick + ticks;
 }
-
 function scanFrontHostile(borya, radius) {
   try {
     const list = borya.dimension.getEntities({
@@ -2621,10 +2652,8 @@ export function evaluateEye(borya, state, tick) {
     yaw = borya.getProperty("borya:look_yaw") || 0;
     pitch = borya.getProperty("borya:look_pitch") || 0;
   } catch {}
-  const turnOn = Math.abs(yaw) >= 10 || Math.abs(pitch) >= 6;
-  const turnOff = Math.abs(yaw) <= 6 && Math.abs(pitch) <= 3;
-  if (turnOn) state.eyeLookActive = true;
-  else if (turnOff) state.eyeLookActive = false;
+  if (Math.abs(yaw) >= 10 || Math.abs(pitch) >= 6) state.eyeLookActive = true;
+  else if (Math.abs(yaw) <= 6 && Math.abs(pitch) <= 3) state.eyeLookActive = false;
 
   let candidate = EYE_NORMAL;
   let isEvent = false;
@@ -2633,154 +2662,68 @@ export function evaluateEye(borya, state, tick) {
     candidate = EYE_CLOSED;
   } else if (tick < state.eyeAngryUntil || state.meters.relationship < 2) {
     candidate = EYE_ANGRY;
+  } else if (tick < state.eyeSlitUntil) {
+    candidate = EYE_SLIT;
+  } else if (tick < state.eyeStarstruckUntil) {
+    candidate = EYE_STARSTRUCK;
+    isEvent = true;
+  } else if (tick < state.eyeHappyUntil) {
+    candidate = EYE_HAPPY;
+    isEvent = true;
   } else {
-    const hostile = scanFrontHostile(borya, 12);
-    let hostileNear = null;
-    try {
-      const list = borya.dimension.getEntities({ location: borya.location, maxDistance: 8, families: ["monster"] });
-      if (list.length) hostileNear = list[0];
-    } catch {}
-    const fightOk = Boolean(state.borya.fightUnlocked || health > 0.5);
+    let sad = health < 0.4;
+    if (!sad && state.meters.hunger < 3) sad = true;
+    if (!sad && state.meters.relationship < 3) sad = true;
+    if (!sad && tick < state.eyeSadUntil) sad = true;
+    if (!sad && owner && owner.isValid && tick - (state.lastOwnerSeenTick || 0) > 1200) sad = true;
 
-    if (hostile && fightOk) {
-      candidate = EYE_SLIT;
-    } else if (tick < state.eyeStarstruckUntil) {
-      candidate = EYE_STARSTRUCK;
+    if (sad) {
+      candidate = EYE_SAD;
+    } else if (state.eyeLookActive) {
+      if (Math.abs(yaw) / 10 >= Math.abs(pitch) / 6) candidate = yaw > 0 ? EYE_LOOK_LEFT : EYE_LOOK_RIGHT;
+      else candidate = pitch > 0 ? EYE_UP : EYE_DOWN;
+    } else if (tick < state.eyeCuriousUntil) {
+      candidate = EYE_CURIOUS;
       isEvent = true;
+    } else if (state.tired || state.meters.energy < 3 || tick < state.eyeJustWokeUntil) {
+      candidate = EYE_HALF_LIDDED;
     } else {
-      let sad = health < 0.4;
-      if (!sad && hostileNear && (!state.borya.fightUnlocked || health < 0.5)) sad = true;
-      if (!sad && state.meters.hunger < 3) sad = true;
-      if (!sad && state.meters.relationship < 3) sad = true;
-      if (!sad && tick < state.eyeSadUntil) sad = true;
-      if (!sad) {
-        try {
-          const tod = world.getTimeOfDay();
-          if (tod >= 12000 && isRaining(borya.dimension)) sad = true;
-        } catch {}
-      }
-      if (!sad && owner && owner.isValid && tick - (state.lastOwnerSeenTick || 0) > 1200) sad = true;
-
-      if (sad) {
-        candidate = EYE_SAD;
-      } else if (state.eyeLookActive && !state.fainted && !state.sleeping) {
-        if (Math.abs(yaw) / 10 >= Math.abs(pitch) / 6) candidate = yaw > 0 ? EYE_LOOK_LEFT : EYE_LOOK_RIGHT;
-        else candidate = pitch > 0 ? EYE_UP : EYE_DOWN;
-      } else if (tick < state.eyeHappyUntil ||
-                 (state.meters.relationship >= 7 && owner && owner.isValid &&
-                  dist(owner.location, borya.location) < 6)) {
-        candidate = EYE_HAPPY;
-      } else {
-        let curious = false;
-        if (owner && owner.isValid && dist(owner.location, borya.location) < 4) curious = true;
-        if (!curious) {
-          try {
-            const others = world.getAllPlayers().filter(p => p.id !== owner?.id);
-            if (others.some(p => p.isValid && dist(p.location, borya.location) < 8)) curious = true;
-          } catch {}
-        }
-        if (!curious && owner && owner.isValid) {
-          try {
-            const inv = owner.getComponent(EntityComponentTypes.Inventory);
-            const held = inv?.container?.getItem(owner.selectedSlotIndex);
-            const tid = held?.typeId;
-            if (tid && tid !== state.eyeLastSeenItem) {
-              state.eyeLastSeenItem = tid;
-              state.eyeLastSeenItemTick = tick;
-              curious = true;
-            }
-          } catch {}
-        }
-        if (curious) {
-          candidate = EYE_CURIOUS;
-        } else if (state.tired || state.meters.energy < 3 || tick < state.eyeJustWokeUntil) {
-          candidate = EYE_HALF_LIDDED;
-        } else {
-          // idle eye saccade while otherwise normal
-          if (tick < state.eyeSaccadeUntil) {
-            candidate = state.eyeSaccadeDir;
-          } else if (tick >= (state.eyeNextSaccade || 0)) {
-            const dirs = [EYE_LOOK_LEFT, EYE_LOOK_RIGHT, EYE_UP, EYE_DOWN];
-            state.eyeSaccadeDir = dirs[Math.floor(Math.random() * dirs.length)];
-            state.eyeSaccadeUntil = tick + 20 + Math.floor(Math.random() * 21);
-            state.eyeNextSaccade = tick + 200 + Math.floor(Math.random() * 401);
-            candidate = state.eyeSaccadeDir;
-          } else {
-            candidate = EYE_NORMAL;
-          }
-        }
-      }
+      candidate = EYE_NORMAL;
     }
   }
 
-  const stable = !state.eyeTransitioning && state.eye > EYE_BLINK3 && state.eye !== EYE_CLOSED;
-  if (stable && tick >= (state.eyeNextIdleBlink || 0)) {
+  // Idle blink in any stable state (including NORMAL), never while closed/blinking.
+  const stable = !state.eyeTransitioning && state.eye !== EYE_CLOSED &&
+                 (state.eye > EYE_BLINK3 || state.eye === EYE_NORMAL);
+  if (stable && candidate === state.eye && tick >= (state.eyeNextIdleBlink || 0)) {
     state.eyeNextIdleBlink = tick + 80 + Math.floor(Math.random() * 60);
     startEyeTransition(borya, state, tick, state.eye, true);
     return;
   }
 
-  if (candidate !== state.eye) {
-    if (isEvent || candidate === EYE_CLOSED || tick - state.eyeLastChangeTick >= 10) {
-      if (candidate !== state.eyePending) {
-        state.eyePending = candidate;
-        state.eyePendingSince = tick;
-      }
-      if (isEvent || tick - state.eyePendingSince >= 10) {
-        requestEye(borya, state, candidate);
-      }
-    }
+  if (candidate === state.eye) {
+    state.eyeStableSince = tick;
+    state.eyeStableCandidate = candidate;
+    return;
   }
-}
 
-const gazeState = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, holdUntil: 0 };
-
-export function tickGaze(borya, state, tick) {
-  if (!borya || !borya.isValid) return;
-  const busy = state.fainted || state.sleeping;
-  const owner = getOwnerPlayer(state);
-  if (busy) {
-    gazeState.targetYaw = 0;
-    gazeState.targetPitch = 0;
-  } else if (tick >= gazeState.holdUntil) {
-    const r = Math.random();
-    if (r < 0.32 && owner && owner.isValid) {
-      // look toward owner
-      const dx = owner.location.x - borya.location.x;
-      const dz = owner.location.z - borya.location.z;
-      const dy = (owner.location.y + 1.6) - (borya.location.y + 1.6);
-      const yaw = Math.atan2(-dx, dz) * 180 / Math.PI;
-      const pitch = Math.atan2(dy, Math.hypot(dx, dz) || 1) * 180 / Math.PI;
-      gazeState.targetYaw = Math.max(-30, Math.min(30, yaw));
-      gazeState.targetPitch = Math.max(-10, Math.min(10, pitch));
-      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 160);
-    } else if (r < 0.67) {
-      // random direction
-      gazeState.targetYaw = (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 18);
-      gazeState.targetPitch = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
-      gazeState.holdUntil = tick + 100 + Math.floor(Math.random() * 200);
-    } else if (r < 0.87) {
-      // hold current
-      gazeState.targetYaw = gazeState.yaw;
-      gazeState.targetPitch = gazeState.pitch;
-      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 160);
-    } else {
-      gazeState.targetYaw = 0;
-      gazeState.targetPitch = 0;
-      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 160);
-    }
-    if (Math.random() < 0.10) {
-      gazeState.holdUntil = tick + 300 + Math.floor(Math.random() * 300);
-    }
+  // Immediate for events/closed; otherwise require stability + min dwell.
+  if (isEvent || candidate === EYE_CLOSED) {
+    requestEye(borya, state, candidate);
+    state.eyeStableSince = tick;
+    state.eyeStableCandidate = candidate;
+    return;
   }
-  gazeState.yaw += Math.max(-1.5, Math.min(1.5, gazeState.targetYaw - gazeState.yaw));
-  gazeState.pitch += Math.max(-0.8, Math.min(0.8, gazeState.targetPitch - gazeState.pitch));
-  const ry = Math.round(gazeState.yaw * 10) / 10;
-  const rp = Math.round(gazeState.pitch * 10) / 10;
-  try {
-    if (Math.abs(ry - (borya.getProperty("borya:look_yaw") || 0)) >= 0.1) borya.setProperty("borya:look_yaw", ry);
-    if (Math.abs(rp - (borya.getProperty("borya:look_pitch") || 0)) >= 0.1) borya.setProperty("borya:look_pitch", rp);
-  } catch {}
+  if (state.eyeStableCandidate !== candidate) {
+    state.eyeStableCandidate = candidate;
+    state.eyeStableSince = tick;
+    return;
+  }
+  const dwellOk = tick - state.eyeLastChangeTick >= 40;
+  const stableOk = tick - state.eyeStableSince >= 10;
+  if (dwellOk && stableOk) {
+    requestEye(borya, state, candidate);
+  }
 }
 
 export function tickBoryaFast(tick) {
@@ -3113,6 +3056,27 @@ function pulseIdleBlink(borya, state, tick) {
   }, 3);
 }
 
+
+// Eye-state dialogue hook: rate-limited, only when the eye state is stable.
+const EYE_POOL_NAMES = [
+  'eye_normal', 'eye_blink1', 'eye_blink2', 'eye_blink3', 'eye_half_lidded', 'eye_slit',
+  'eye_look_left', 'eye_look_right', 'eye_up', 'eye_down', 'eye_starstruck', 'eye_happy',
+  'eye_angry', 'eye_sad', 'eye_curious', 'eye_closed'
+];
+let lastEyeCommentTick = -9999;
+export function maybeEyeComment(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
+  if (state.fainted || state.sleeping) return;
+  if (state.eyeTransitioning) return;
+  if (state.eye === EYE_BLINK1 || state.eye === EYE_BLINK2 || state.eye === EYE_BLINK3 || state.eye === EYE_CLOSED) return;
+  if (tick - (state.eyeStableSince || 0) < 60) return;
+  if (tick - lastEyeCommentTick < 600 + Math.floor(Math.random() * 300)) return;
+  lastEyeCommentTick = tick;
+  const useCurrent = Math.random() < 0.7;
+  const key = useCurrent ? EYE_POOL_NAMES[state.eye] : 'eye_normal';
+  say(borya, key, { cooldownTicks: 1, silent: true });
+}
+
 export function tickBoryaSlow(tick) {
   const state = getState();
   if (state.leftForever) return;
@@ -3122,6 +3086,7 @@ export function tickBoryaSlow(tick) {
   if (tick % 60 === 0) syncEquipmentVisual(borya, state);
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
+  maybeEyeComment(borya, state, tick);
   pulseIdleBlink(borya, state, tick);
 
   state.trustTicks += 20;

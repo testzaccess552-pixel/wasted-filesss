@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+        if (isPassable(lower) && isPassable(upper)) obstacleAhead = true;
+        else wallAhead = true;
+        break;
+      }
+      // A missing walkable floor directly ahead means a ledge/gap.
+      if (!floorBelow || (!floorBelow.isSolid && !floorBelow.isLiquid)) {
+        gapAhead = true;
+        const far2 = dim.getBlock({ x: Math.floor(loc.x + nx * 2.0), y: by - 1, z: Math.floor(loc.z + nz * 2.0) });
         if ((!far2 || (!far2.isSolid && !far2.isLiquid)) && (!floorFarBelow || (!floorFarBelow.isSolid && !floorFarBelow.isLiquid))) {
           gapDeep = true;
         }
@@ -241,11 +249,3 @@ export function handleBoryaDroppedItems(borya, state, tick) {
       } else {
         say(borya, "hunger_thanks", { cooldownTicks: 60 });
       }
-      if (state.meters.hunger < 8.5) {
-        feedBoryaFromBag(borya, state);
-      }
-    } else if (res.perm.category === "pickaxe") {
-      say(borya, "gift_pickaxe_thanks", { cooldownTicks: 60 });
-    } else if (res.perm.category === "axe") {
-      say(borya, "gift_axe_thanks", { cooldownTicks: 60 });
-    } else if (res.perm.category === "sword" || res.perm.category === "armor" || res.perm.category === "bow" || res.perm.category === "shield") {

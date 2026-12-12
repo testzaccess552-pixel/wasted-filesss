@@ -71,8 +71,8 @@
     {
       "path": "BehaviorPack/scripts/ai.js",
       "kind": "text",
-      "bytes": 115793,
-      "lines": 3313,
+      "bytes": 113742,
+      "lines": 3278,
       "raw": "raw/BehaviorPack/scripts/ai.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ai.js.part01.txt",
@@ -94,7 +94,7 @@
     {
       "path": "BehaviorPack/scripts/dialogue.js",
       "kind": "text",
-      "bytes": 310923,
+      "bytes": 265142,
       "lines": 216,
       "raw": "raw/BehaviorPack/scripts/dialogue.js",
       "chunks": [
@@ -117,8 +117,8 @@
     {
       "path": "BehaviorPack/scripts/main.js",
       "kind": "text",
-      "bytes": 19150,
-      "lines": 560,
+      "bytes": 19614,
+      "lines": 578,
       "raw": "raw/BehaviorPack/scripts/main.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__main.js.part01.txt",
@@ -140,8 +140,8 @@
     {
       "path": "BehaviorPack/scripts/state.js",
       "kind": "text",
-      "bytes": 9694,
-      "lines": 292,
+      "bytes": 9864,
+      "lines": 299,
       "raw": "raw/BehaviorPack/scripts/state.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__state.js.part01.txt",
@@ -227,7 +227,7 @@
     {
       "path": "ResourcePack/models/entity/borya.geo.json",
       "kind": "text",
-      "bytes": 14617,
+      "bytes": 14615,
       "lines": 736,
       "raw": "raw/ResourcePack/models/entity/borya.geo.json",
       "chunks": [
