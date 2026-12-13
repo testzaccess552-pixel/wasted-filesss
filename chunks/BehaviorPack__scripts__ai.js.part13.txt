@@ -168,8 +168,6 @@ export function tickAmbience(borya, state, tick) {
   }
 
   vibeState.expression = expr;
-  // Emblem follows the real anger (or a held angry expression), not the transient expression recompute.
-  setPropertySafe(borya, "borya:emblem", isAngry(state, tick) || expr === EXPRESSION_ANGRY ? 1 : 0);
   state.expression = expr;
   setPropertySafe(borya, "borya:expression", expr);
 }
@@ -249,3 +247,5 @@ export function tickBoryaSlow(tick) {
   state.meters.hunger = clampMeter(state.meters.hunger - (isBusy ? 0.015 : 0.008));
 
   if (state.fainted) {
+    state.meters.energy = clampMeter(state.meters.energy + 0.045);
+    state.task = "faint";

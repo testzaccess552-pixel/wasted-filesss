@@ -1,13 +1,4 @@
 # BehaviorPack/entities/borya.behavior.json lines 251-500
-            {
-              "filters": {
-                "test": "is_family",
-                "subject": "other",
-                "value": "creeper"
-              },
-              "max_dist": 6.0
-            }
-          ]
         }
       }
     },
@@ -249,3 +240,12 @@
             "borya:pose_fainted",
             "borya:ai_follow",
             "borya:ai_manual",
+            "borya:ai_free",
+            "borya:ai_stay",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {

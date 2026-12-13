@@ -21,18 +21,6 @@
         }
       }
     },
-    "animation.borya.anger_emblem": {
-      "loop": true,
-      "bones": {
-        "anger_emblem": {
-          "scale": [
-            "query.property('borya:emblem') == 1 ? 1.0 : 0.0",
-            "query.property('borya:emblem') == 1 ? 1.0 : 0.0",
-            "query.property('borya:emblem') == 1 ? 1.0 : 0.0"
-          ]
-        }
-      }
-    },
     "animation.borya.expression_happy": {
       "loop": true,
       "bones": {
@@ -248,4 +236,16 @@
           ]
         },
         "leftArm": {
+          "rotation": [
+            -20.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "animation.borya.head_turn": {
+      "loop": true,
+      "bones": {
+        "head": {
           "rotation": [

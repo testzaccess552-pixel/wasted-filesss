@@ -317,33 +317,6 @@
           ]
         },
         {
-          "name": "anger_emblem",
-          "parent": "head",
-          "pivot": [
-            0.0,
-            24.0,
-            -4.33
-          ],
-          "cubes": [
-            {
-              "origin": [
-                1.2,
-                27.8,
-                -4.63
-              ],
-              "size": [
-                3.0,
-                3.0,
-                0.05
-              ],
-              "uv": [
-                55,
-                17
-              ]
-            }
-          ]
-        },
-        {
           "name": "rightArm",
           "parent": "body",
           "pivot": [

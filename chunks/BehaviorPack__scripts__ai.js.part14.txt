@@ -1,6 +1,4 @@
-# BehaviorPack/scripts/ai.js lines 3251-3437
-    state.meters.energy = clampMeter(state.meters.energy + 0.045);
-    state.task = "faint";
+# BehaviorPack/scripts/ai.js lines 3251-3435
     if (!state.faintStartTick) state.faintStartTick = tick;
     const faintTicks = tick - (state.faintStartTick || tick);
     if (faintTicks >= 200 && state.meters.energy >= 4.0 && state.meters.hunger >= 2.0) {

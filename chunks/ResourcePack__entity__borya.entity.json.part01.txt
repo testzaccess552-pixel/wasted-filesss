@@ -1,4 +1,4 @@
-# ResourcePack/entity/borya.entity.json lines 1-99
+# ResourcePack/entity/borya.entity.json lines 1-97
 {
   "format_version": "1.10.0",
   "minecraft:client_entity": {
@@ -51,7 +51,6 @@
         "riding_controller": "controller.animation.humanoid.riding",
         "general": "controller.animation.borya.general",
         "sleep": "animation.borya.sleep",
-        "anger_emblem": "animation.borya.anger_emblem",
         "expression_happy": "animation.borya.expression_happy",
         "expression_angry": "animation.borya.expression_angry",
         "expression_sleepy": "animation.borya.expression_sleepy",
@@ -78,7 +77,6 @@
           },
           "riding_controller",
           "eyes",
-          "anger_emblem",
           "general",
           {
             "head_turn": "query.property('borya:busy') == 1 && !query.is_sleeping"

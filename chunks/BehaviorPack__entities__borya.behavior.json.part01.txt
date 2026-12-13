@@ -51,15 +51,6 @@
           ],
           "default": 0,
           "client_sync": true
-        },
-        "borya:emblem": {
-          "type": "int",
-          "range": [
-            0,
-            1
-          ],
-          "default": 0,
-          "client_sync": true
         }
       }
     },
@@ -249,3 +240,12 @@
           "max_dist": 6.0,
           "sprint_speed_multiplier": 1.35,
           "entity_types": [
+            {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "creeper"
+              },
+              "max_dist": 6.0
+            }
+          ]

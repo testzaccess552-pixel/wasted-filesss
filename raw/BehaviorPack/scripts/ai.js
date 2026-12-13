@@ -3167,8 +3167,6 @@ export function tickAmbience(borya, state, tick) {
   }
 
   vibeState.expression = expr;
-  // Emblem follows the real anger (or a held angry expression), not the transient expression recompute.
-  setPropertySafe(borya, "borya:emblem", isAngry(state, tick) || expr === EXPRESSION_ANGRY ? 1 : 0);
   state.expression = expr;
   setPropertySafe(borya, "borya:expression", expr);
 }

@@ -1,16 +1,4 @@
-# ResourcePack/animations/borya.animation.json lines 251-271
-            -20.0,
-            0.0,
-            0.0
-          ]
-        }
-      }
-    },
-    "animation.borya.head_turn": {
-      "loop": true,
-      "bones": {
-        "head": {
-          "rotation": [
+# ResourcePack/animations/borya.animation.json lines 251-259
             "query.target_x_rotation",
             "query.target_y_rotation",
             0.0
