@@ -265,22 +265,22 @@
       "minecraft:equippable": {
         "slots": [
           {
-            "slot": "mainhand"
+            "slot": 0
           },
           {
-            "slot": "offhand"
+            "slot": 1
           },
           {
-            "slot": "head"
+            "slot": 2
           },
           {
-            "slot": "chest"
+            "slot": 3
           },
           {
-            "slot": "legs"
+            "slot": 4
           },
           {
-            "slot": "feet"
+            "slot": 5
           }
         ]
       },

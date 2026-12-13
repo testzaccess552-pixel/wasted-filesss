@@ -60,7 +60,6 @@
       },
       "scripts": {
         "scale": "0.94",
-        "initialize": [],
         "animate": [
           "bob_controller",
           "move_controller",

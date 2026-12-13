@@ -1,4 +1,4 @@
-# ResourcePack/entity/borya.entity.json lines 1-91
+# ResourcePack/entity/borya.entity.json lines 1-90
 {
   "format_version": "1.10.0",
   "minecraft:client_entity": {
@@ -61,7 +61,6 @@
       },
       "scripts": {
         "scale": "0.94",
-        "initialize": [],
         "animate": [
           "bob_controller",
           "move_controller",
