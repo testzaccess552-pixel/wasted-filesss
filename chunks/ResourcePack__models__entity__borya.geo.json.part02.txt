@@ -143,16 +143,9 @@
           "parent": "rightArm",
           "pivot": [
             -6.0,
-            15.0,
+            10.0,
             1.0
-          ],
-          "locators": {
-            "item_hold": [
-              -6.0,
-              15.0,
-              1.0
-            ]
-          }
+          ]
         },
         {
           "name": "leftArm",
@@ -249,3 +242,10 @@
               ],
               "inflate": 0.25
             }
+          ]
+        },
+        {
+          "name": "leftLeg",
+          "parent": "root",
+          "pivot": [
+            1.9,

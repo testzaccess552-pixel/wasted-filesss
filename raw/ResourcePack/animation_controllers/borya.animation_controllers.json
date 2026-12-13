@@ -26,6 +26,9 @@
             },
             {
               "expression_curious": "query.property('borya:expression') == 5"
+            },
+            {
+              "sitting": "query.is_riding"
             }
           ]
         },
@@ -130,6 +133,17 @@
             },
             {
               "default": "query.property('borya:expression') != 5"
+            }
+          ]
+        },
+        "sitting": {
+          "blend_transition": 0.1,
+          "animations": [
+            "sit"
+          ],
+          "transitions": [
+            {
+              "default": "!query.is_riding"
             }
           ]
         }

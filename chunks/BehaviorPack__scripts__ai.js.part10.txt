@@ -1,6 +1,22 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
       return;
     }
+    state.task = "go_home";
+    const d = dist(loc, target);
+    if (d <= 2.4) {
+      state.mode = "free";
+      finishOrder(borya, state, "at_home");
+      say(borya, "home_done");
+      return;
+    }
+    if (d > 48 && tick - order.startedTick > 80) {
+      const safe = findSafeSpotNear(dim, target);
+      try { borya.teleport(safe); } catch {}
+      state.mode = "free";
+      finishOrder(borya, state, "at_home");
+      say(borya, "home_done");
+      return;
+    }
     trackStuck(borya, state, tick, target);
     steerToward(borya, target, SCRIPT_COMMAND_SPEED);
     return;
@@ -233,19 +249,3 @@
       state.lastHuntedPos = { ...prey.location };
       state.lastHuntedTick = tick;
       prey.applyDamage(20, { cause: "entityAttack", damagingEntity: borya });
-      dim.playSound("mob.cat.hiss", loc, { volume: 0.8, pitch: 1.2 });
-    } catch {}
-    state.meters.energy = clampMeter(state.meters.energy - 0.18);
-    finishOrder(borya, state, "idle");
-    say(borya, "hunger_hunt");
-  }
-}
-
-/**
- * Per-tick smooth movement loop for active orders, bed walking, and follow catch-up.
- */
-export function tickBoryaMove(tick) {
-  const state = getState();
-  if (state.leftForever) return;
-  const borya = findBoryaEntity(state);
-  if (!borya) return;

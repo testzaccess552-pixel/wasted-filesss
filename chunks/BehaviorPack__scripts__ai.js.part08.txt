@@ -1,4 +1,20 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+  state.mine.xp += amount;
+  let leveled = false;
+  while (state.mine.level < MINE_XP_THRESHOLDS.length) {
+    const need = MINE_XP_THRESHOLDS[state.mine.level];
+    if (state.mine.xp < need) break;
+    state.mine.xp -= need;
+    state.mine.level += 1;
+    state.mine.points += 1;
+    leveled = true;
+  }
+  if (leveled) {
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, `Borya reached Mine Level ${state.mine.level}! (+1 Mine Skill Point in [K] Skills)`, {
+      cooldownKey: "mine_lvl_" + state.mine.level,
+      silent: true
+    });
   }
   saveState();
 }
@@ -233,19 +249,3 @@ function findCraftTableSpot(borya) {
       const upper=getBlockSafe(dim,{x:cx,y:by+dy+1,z:cz});
       const support=getBlockSafe(dim,{x:cx,y:by+dy-1,z:cz});
       if(!isReplaceableBlock(lower) || !isReplaceableBlock(upper)) continue;
-      if(!support || !support.isSolid) continue;
-      const center={x:cx+0.5,y:by+dy+0.5,z:cz+0.5};
-      // AABB overlap check: Borya is 0.6 x 1.8
-      const dx=Math.abs(loc.x-center.x), dz=Math.abs(loc.z-center.z);
-      const yOverlap = loc.y < (by+dy+1) && (loc.y+1.8) > (by+dy);
-      if(dx<0.8 && dz<0.8 && yOverlap) continue;
-      return pos;
-    }
-  }
-  if (typeof lastPlacementReason !== 'undefined') {
-    try { console.warn('[Borya craft] no spot; lastPlacementReason=' + lastPlacementReason); } catch {}
-  }
-  return null;
-}
-
-function putCraftingTableBack(borya, state) {

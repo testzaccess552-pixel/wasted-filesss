@@ -1,4 +1,20 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+  noteEyeCurious(state, ticks);
+}
+export function noteEyeSad(state, ticks = 100) {
+  state.eyeSadUntil = system.currentTick + ticks;
+}
+function scanFrontHostile(borya, radius) {
+  try {
+    const list = borya.dimension.getEntities({
+      location: borya.location, maxDistance: radius, families: ["monster"]
+    }).slice(0, 8);
+    if (!list.length) return null;
+    let view = { x: 0, z: 1 };
+    try {
+      const v = borya.getViewDirection();
+      const len = Math.hypot(v.x, v.z) || 1;
+      view = { x: v.x / len, z: v.z / len };
     } catch {}
     for (const m of list) {
       const dx = m.location.x - borya.location.x;
@@ -233,19 +249,3 @@ function scanUndergroundEnvironment(borya, state, owner, tick) {
   try {
     borya.addEffect("night_vision", 300, { showParticles: false });
   } catch {}
-
-  const dim = borya.dimension;
-  const loc = borya.location;
-  const pickLimit = getPickaxeTierLimit(state);
-
-  const bx = Math.floor(loc.x);
-  const by = Math.floor(loc.y);
-  const bz = Math.floor(loc.z);
-  for (let dy = 2; dy <= 5; dy++) {
-    try {
-      const up = dim.getBlock({ x: bx, y: by + dy, z: bz });
-      if (!up) continue;
-      if (up.typeId.includes("lava") || up.typeId === "minecraft:gravel" || up.typeId === "minecraft:sand") {
-        say(borya, "mine_danger_signs", { cooldownTicks: 400 });
-        break;
-      }

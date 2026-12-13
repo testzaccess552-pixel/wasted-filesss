@@ -1,4 +1,20 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+}
+
+function takeLootFromBag(borya, loot) {
+  const taken = {};
+  const container = getBoryaContainer(borya);
+  if (!container) return taken;
+  for (const [id, want] of Object.entries(loot || {})) {
+    let remaining = want;
+    for (let i = 0; i < container.size && remaining > 0; i++) {
+      const it = container.getItem(i);
+      if (!it || it.typeId !== id) continue;
+      const take = Math.min(it.amount, remaining);
+      if (it.amount <= take) container.setItem(i, undefined);
+      else {
+        it.amount -= take;
+        container.setItem(i, it);
       }
       remaining -= take;
       taken[id] = (taken[id] || 0) + take;
@@ -233,19 +249,3 @@ export function awardFightXp(borya, state, amount) {
 
 export function awardMineXp(borya, state, amount) {
   if (!state.borya.mineUnlocked) return;
-  state.mine.xp += amount;
-  let leveled = false;
-  while (state.mine.level < MINE_XP_THRESHOLDS.length) {
-    const need = MINE_XP_THRESHOLDS[state.mine.level];
-    if (state.mine.xp < need) break;
-    state.mine.xp -= need;
-    state.mine.level += 1;
-    state.mine.points += 1;
-    leveled = true;
-  }
-  if (leveled) {
-    playBoryaSound(borya, "borya.skills.purr");
-    sayText(borya, `Borya reached Mine Level ${state.mine.level}! (+1 Mine Skill Point in [K] Skills)`, {
-      cooldownKey: "mine_lvl_" + state.mine.level,
-      silent: true
-    });

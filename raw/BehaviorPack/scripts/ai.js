@@ -383,9 +383,9 @@ export function mountSeat(borya, state) {
       seat = borya.dimension.spawnEntity(SEAT_ID, borya.location);
       state.seatEntityId = seat.id;
     }
-    // ponytail: -0.8 tuned from the first in-game test; adjust if Borya still floats or sinks.
+    // ponytail: -0.5 from the 1.0.27 test; go to -0.4 if Borya still sits too low.
     try {
-      seat.teleport({ x: borya.location.x, y: borya.location.y - 0.8, z: borya.location.z });
+      seat.teleport({ x: borya.location.x, y: borya.location.y - 0.5, z: borya.location.z });
     } catch {}
     borya.runCommand(`ride @s start_riding @e[type=borya:seat,c=1]`);
     saveState();
@@ -1004,7 +1004,6 @@ const UNPLACEABLE_TARGETS = new Set([
   "minecraft:lava", "minecraft:flowing_lava"
 ]);
 const badPlacementTypes = new Set();
-const actionTokens = new Map();
 
 function getBlockSafe(dim, pos) {
   try { return dim.getBlock(pos); } catch { return undefined; }
@@ -1220,15 +1219,32 @@ function setActionProperty(borya, value) {
 }
 
 const SWING_TICKS = 5;
+// Per-entity swing queue so borya:action always returns to 0 between swings.
+// Without it, a periodic swing keeps invalidating the reset timeout and the
+// one-shot animation plays once and freezes.
+const swingQueue = new Map(); // id -> { swinging: bool, pending: bool, value: number, ticks: number }
+
 function flashAction(borya, value, ticks = SWING_TICKS) {
-  const token = (actionTokens.get(borya.id) || 0) + 1;
-  actionTokens.set(borya.id, token);
-  setActionProperty(borya, value);
+  if (!borya || !borya.isValid) return;
+  let q = swingQueue.get(borya.id);
+  if (!q) { q = { swinging: false, pending: false, value, ticks }; swingQueue.set(borya.id, q); }
+  q.value = value;
+  q.ticks = ticks;
+  if (q.swinging) { q.pending = true; return; }
+  q.swinging = true;
+  q.pending = false;
+  setActionProperty(borya, q.value);
   system.runTimeout(() => {
-    if (actionTokens.get(borya.id) !== token) return;
+    const cur = swingQueue.get(borya.id);
+    if (!cur) return;
     try {
       if (borya && borya.isValid) setActionProperty(borya, 0);
     } catch {}
+    cur.swinging = false;
+    if (cur.pending) {
+      cur.pending = false;
+      system.runTimeout(() => flashAction(borya, cur.value, cur.ticks), 1);
+    }
   }, ticks);
 }
 

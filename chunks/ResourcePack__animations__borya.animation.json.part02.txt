@@ -1,0 +1,10 @@
+# ResourcePack/animations/borya.animation.json lines 251-259
+            -20.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  }
+}

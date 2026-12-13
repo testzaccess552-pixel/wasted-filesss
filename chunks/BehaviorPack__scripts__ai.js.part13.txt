@@ -1,4 +1,20 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+
+  const dim = borya.dimension;
+  const loc = borya.location;
+  const pickLimit = getPickaxeTierLimit(state);
+
+  const bx = Math.floor(loc.x);
+  const by = Math.floor(loc.y);
+  const bz = Math.floor(loc.z);
+  for (let dy = 2; dy <= 5; dy++) {
+    try {
+      const up = dim.getBlock({ x: bx, y: by + dy, z: bz });
+      if (!up) continue;
+      if (up.typeId.includes("lava") || up.typeId === "minecraft:gravel" || up.typeId === "minecraft:sand") {
+        say(borya, "mine_danger_signs", { cooldownTicks: 400 });
+        break;
+      }
     } catch {}
   }
 
@@ -233,19 +249,3 @@ export function tickBoryaSlow(tick) {
   }
 
   if (!state.fainted && state.meters.hunger <= 4.5) {
-    const ate = feedBoryaFromBag(borya, state);
-    if (!ate && state.meters.hunger <= 2.2) {
-      say(borya, "hunger_ask", { cooldownTicks: 360 });
-    }
-  }
-
-  if (!state.tired && state.meters.energy <= 1.0 && !state.fainted && !state.sleeping) {
-    state.tired = true;
-    syncBoryaBehavior(borya, state);
-    say(borya, "tired", { cooldownTicks: 300 });
-  } else if (state.tired && state.meters.energy >= 5.0) {
-    state.tired = false;
-    syncBoryaBehavior(borya, state);
-  }
-
-  if (!state.fainted && (state.meters.energy <= 0.05 || state.meters.hunger <= 0.05)) {

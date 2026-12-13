@@ -57,7 +57,8 @@
         "expression_curious": "animation.borya.expression_curious",
         "swing": "animation.borya.swing",
         "eyes": "animation.borya.eyes",
-        "crouch": "animation.borya.crouch"
+        "crouch": "animation.borya.crouch",
+        "sit": "animation.borya.sit"
       },
       "scripts": {
         "pre_animation": [

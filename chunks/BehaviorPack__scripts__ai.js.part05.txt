@@ -5,7 +5,6 @@ const UNPLACEABLE_TARGETS = new Set([
   "minecraft:lava", "minecraft:flowing_lava"
 ]);
 const badPlacementTypes = new Set();
-const actionTokens = new Map();
 
 function getBlockSafe(dim, pos) {
   try { return dim.getBlock(pos); } catch { return undefined; }
@@ -221,31 +220,32 @@ function setActionProperty(borya, value) {
 }
 
 const SWING_TICKS = 5;
+// Per-entity swing queue so borya:action always returns to 0 between swings.
+// Without it, a periodic swing keeps invalidating the reset timeout and the
+// one-shot animation plays once and freezes.
+const swingQueue = new Map(); // id -> { swinging: bool, pending: bool, value: number, ticks: number }
+
 function flashAction(borya, value, ticks = SWING_TICKS) {
-  const token = (actionTokens.get(borya.id) || 0) + 1;
-  actionTokens.set(borya.id, token);
-  setActionProperty(borya, value);
+  if (!borya || !borya.isValid) return;
+  let q = swingQueue.get(borya.id);
+  if (!q) { q = { swinging: false, pending: false, value, ticks }; swingQueue.set(borya.id, q); }
+  q.value = value;
+  q.ticks = ticks;
+  if (q.swinging) { q.pending = true; return; }
+  q.swinging = true;
+  q.pending = false;
+  setActionProperty(borya, q.value);
   system.runTimeout(() => {
-    if (actionTokens.get(borya.id) !== token) return;
+    const cur = swingQueue.get(borya.id);
+    if (!cur) return;
     try {
       if (borya && borya.isValid) setActionProperty(borya, 0);
     } catch {}
+    cur.swinging = false;
+    if (cur.pending) {
+      cur.pending = false;
+      system.runTimeout(() => flashAction(borya, cur.value, cur.ticks), 1);
+    }
   }, ticks);
 }
 
-function showHeldItem(borya, itemId) {
-  if (!itemId) return;
-  let equipped = false;
-  try {
-    const equippable = borya.getComponent(EntityComponentTypes.Equippable);
-    if (equippable) equipped = equippable.setEquipment(EquipmentSlot.Mainhand, new ItemStack(itemId, 1));
-  } catch {}
-  if (!equipped) {
-    try { borya.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId} 1`); } catch {}
-  }
-}
-
-/**
- * Builds a visible step beside Borya toward an out-of-reach target. Never
- * teleports or levitates him; he must walk/jump onto the placed block.
- */

@@ -1,4 +1,20 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
+function showHeldItem(borya, itemId) {
+  if (!itemId) return;
+  let equipped = false;
+  try {
+    const equippable = borya.getComponent(EntityComponentTypes.Equippable);
+    if (equippable) equipped = equippable.setEquipment(EquipmentSlot.Mainhand, new ItemStack(itemId, 1));
+  } catch {}
+  if (!equipped) {
+    try { borya.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId} 1`); } catch {}
+  }
+}
+
+/**
+ * Builds a visible step beside Borya toward an out-of-reach target. Never
+ * teleports or levitates him; he must walk/jump onto the placed block.
+ */
 function tryBuildReachStep(borya, state, targetPos, tick) {
   if (state.fainted || state.sleeping) return false;
   if (tick - stuckTracker.lastPillarTick < 12) return false;
@@ -233,19 +249,3 @@ export function pathStepToward(borya, state, targetPos, tick, speed = SCRIPT_COM
   trackStuck(borya, state, tick, center);
   steerToward(borya, waypoint, speed);
   return waypoint;
-}
-
-function takeLootFromBag(borya, loot) {
-  const taken = {};
-  const container = getBoryaContainer(borya);
-  if (!container) return taken;
-  for (const [id, want] of Object.entries(loot || {})) {
-    let remaining = want;
-    for (let i = 0; i < container.size && remaining > 0; i++) {
-      const it = container.getItem(i);
-      if (!it || it.typeId !== id) continue;
-      const take = Math.min(it.amount, remaining);
-      if (it.amount <= take) container.setItem(i, undefined);
-      else {
-        it.amount -= take;
-        container.setItem(i, it);

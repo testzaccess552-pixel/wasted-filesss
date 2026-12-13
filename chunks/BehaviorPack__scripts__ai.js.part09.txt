@@ -1,4 +1,20 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+      if(!support || !support.isSolid) continue;
+      const center={x:cx+0.5,y:by+dy+0.5,z:cz+0.5};
+      // AABB overlap check: Borya is 0.6 x 1.8
+      const dx=Math.abs(loc.x-center.x), dz=Math.abs(loc.z-center.z);
+      const yOverlap = loc.y < (by+dy+1) && (loc.y+1.8) > (by+dy);
+      if(dx<0.8 && dz<0.8 && yOverlap) continue;
+      return pos;
+    }
+  }
+  if (typeof lastPlacementReason !== 'undefined') {
+    try { console.warn('[Borya craft] no spot; lastPlacementReason=' + lastPlacementReason); } catch {}
+  }
+  return null;
+}
+
+function putCraftingTableBack(borya, state) {
   const container = getBoryaContainer(borya);
   if (container) addBagItem(borya, container, "minecraft:crafting_table", 1);
   else {
@@ -233,19 +249,3 @@ function stepActiveOrder(borya, state, tick) {
     if (!target || dim.id !== (state.bedPos ? state.bedDim : state.homeDim)) {
       finishOrder(borya, state, "idle");
       say(borya, "no_home");
-      return;
-    }
-    state.task = "go_home";
-    const d = dist(loc, target);
-    if (d <= 2.4) {
-      state.mode = "free";
-      finishOrder(borya, state, "at_home");
-      say(borya, "home_done");
-      return;
-    }
-    if (d > 48 && tick - order.startedTick > 80) {
-      const safe = findSafeSpotNear(dim, target);
-      try { borya.teleport(safe); } catch {}
-      state.mode = "free";
-      finishOrder(borya, state, "at_home");
-      say(borya, "home_done");

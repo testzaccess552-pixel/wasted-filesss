@@ -1,11 +1,4 @@
-# ResourcePack/models/entity/borya.geo.json lines 501-709
-          ]
-        },
-        {
-          "name": "leftLeg",
-          "parent": "root",
-          "pivot": [
-            1.9,
+# ResourcePack/models/entity/borya.geo.json lines 501-702
             12.0,
             0.0
           ],

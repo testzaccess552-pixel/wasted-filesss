@@ -1,4 +1,20 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+      dim.playSound("mob.cat.hiss", loc, { volume: 0.8, pitch: 1.2 });
+    } catch {}
+    state.meters.energy = clampMeter(state.meters.energy - 0.18);
+    finishOrder(borya, state, "idle");
+    say(borya, "hunger_hunt");
+  }
+}
+
+/**
+ * Per-tick smooth movement loop for active orders, bed walking, and follow catch-up.
+ */
+export function tickBoryaMove(tick) {
+  const state = getState();
+  if (state.leftForever) return;
+  const borya = findBoryaEntity(state);
+  if (!borya) return;
   processEyeTransition(borya, state, tick);
 
   if (state.activeOrder) {
@@ -233,19 +249,3 @@ export function noteEyeHappy(state, ticks = 100) {
   state.eyeHappyUntil = system.currentTick + ticks;
 }
 export function noteEyeBreak(state, ticks = 40) {
-  noteEyeCurious(state, ticks);
-}
-export function noteEyeSad(state, ticks = 100) {
-  state.eyeSadUntil = system.currentTick + ticks;
-}
-function scanFrontHostile(borya, radius) {
-  try {
-    const list = borya.dimension.getEntities({
-      location: borya.location, maxDistance: radius, families: ["monster"]
-    }).slice(0, 8);
-    if (!list.length) return null;
-    let view = { x: 0, z: 1 };
-    try {
-      const v = borya.getViewDirection();
-      const len = Math.hypot(v.x, v.z) || 1;
-      view = { x: v.x / len, z: v.z / len };
