@@ -106,6 +106,8 @@ export function createDefaultState() {
     tired: false,
     fainted: false,
     sleeping: false,
+    sleepStartTick: 0,
+    faintStartTick: 0,
 
     // Phase 2: face expression, stance and AFK awareness
     expression: 0, // 0 normal, 1 blink, 2 happy, 3 angry, 4 sleepy, 5 curious

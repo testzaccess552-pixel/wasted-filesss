@@ -134,7 +134,10 @@ export function mountSeat(borya, state) {
       seat = borya.dimension.spawnEntity(SEAT_ID, borya.location);
       state.seatEntityId = seat.id;
     }
-    try { seat.teleport(borya.location); } catch {}
+    // ponytail: -1.0 is a starting guess; tune in game so Borya sits on the ground.
+    try {
+      seat.teleport({ x: borya.location.x, y: borya.location.y - 1.0, z: borya.location.z });
+    } catch {}
     borya.runCommand(`ride @s start_riding @e[type=borya:seat,c=1]`);
     saveState();
     return true;
@@ -246,6 +249,3 @@ export function syncBoryaBehavior(borya, state, force = false) {
 export function findSafeSpotNear(dim, pos) {
   const bx = Math.floor(pos.x);
   const by = Math.floor(pos.y);
-  const bz = Math.floor(pos.z);
-  const offsets = [
-    [2, 0], [-2, 0], [0, 2], [0, -2],

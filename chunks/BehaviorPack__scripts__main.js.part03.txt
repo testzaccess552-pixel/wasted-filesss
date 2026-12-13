@@ -1,4 +1,5 @@
-# BehaviorPack/scripts/main.js lines 501-578
+# BehaviorPack/scripts/main.js lines 501-579
+  if (!borya || !borya.isValid || state.fainted || state.sleeping) return;
 
   // Bow attack if unlocked & holding bow
   if (state.borya.fightUnlocked && hasFightSkill(state, "bow") && state.gear.mainhand === "minecraft:bow" && tick >= bowCooldownTick && !isAngry(state, tick)) {

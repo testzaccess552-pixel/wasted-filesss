@@ -1,4 +1,7 @@
 # BehaviorPack/scripts/ai.js lines 501-750
+  const bz = Math.floor(pos.z);
+  const offsets = [
+    [2, 0], [-2, 0], [0, 2], [0, -2],
     [3, 1], [-3, -1], [1, -3], [-1, 3], [0, 0]
   ];
   for (const [ox, oz] of offsets) {
@@ -246,6 +249,3 @@ export function playSwingFeedback(borya, pos, soundId = "dig.stone", pitch = 1.0
     "minecraft:basic_crit_particle",
     "minecraft:critical_hit_emitter"
   ];
-  for (const id of candidates) {
-    try {
-      borya.dimension.spawnParticle(id, {

@@ -13,6 +13,9 @@
               "swinging": "query.property('borya:action') > 0"
             },
             {
+              "crouch": "query.property('borya:crouch') == 1"
+            },
+            {
               "expression_happy": "query.property('borya:expression') == 2"
             },
             {
@@ -34,6 +37,17 @@
           "transitions": [
             {
               "default": "query.property('borya:action') <= 0"
+            }
+          ]
+        },
+        "crouch": {
+          "blend_transition": 0.1,
+          "animations": [
+            "crouch"
+          ],
+          "transitions": [
+            {
+              "default": "query.property('borya:crouch') == 0"
             }
           ]
         },

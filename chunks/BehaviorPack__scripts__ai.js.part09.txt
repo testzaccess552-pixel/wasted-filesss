@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+    try { borya.dimension.spawnItem(new ItemStack("minecraft:crafting_table", 1), borya.location); } catch {}
+  }
+  refreshBagSummary(borya, state);
+}
+
+function cancelCraftingOrder(borya, state, order) {
+  if (!order?.tablePos) return;
+  try {
     const table = borya.dimension.getBlock(order.tablePos);
     if (table && table.typeId === "minecraft:crafting_table") {
       borya.dimension.setBlockType(order.tablePos, "minecraft:air");
@@ -241,11 +249,3 @@ function stepActiveOrder(borya, state, tick) {
       return;
     }
     trackStuck(borya, state, tick, target);
-    steerToward(borya, target, SCRIPT_COMMAND_SPEED);
-    return;
-  }
-
-  if (order.type === "chop_wood") {
-    if (isRaining(dim)) {
-      if (order.progress > 0) { beginDelivery(borya, state, order, tick, "chop_wood"); return; }
-      say(borya, "wood_rain_stop");

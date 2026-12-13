@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+      const dz = m.location.z - borya.location.z;
+      const d = Math.hypot(dx, dz) || 1;
+      if ((view.x * dx + view.z * dz) / d > 0.5) return m;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export function evaluateEye(borya, state, tick) {
@@ -241,11 +249,3 @@ function scanUndergroundEnvironment(borya, state, owner, tick) {
     } catch {}
   }
 
-  if (tick % 100 === 0) {
-    const oreHit = findNearestBlock(dim, loc, 2, 3, b => Boolean(ORE_BLOCKS[b.typeId]));
-    if (oreHit) {
-      const info = ORE_BLOCKS[oreHit.block.typeId];
-      if (info.tier > pickLimit) {
-        say(borya, "mine_ore_cant_pickaxe", {
-          vars: {
-            ore: info.name,

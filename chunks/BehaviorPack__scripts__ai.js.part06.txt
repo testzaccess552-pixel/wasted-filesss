@@ -1,5 +1,13 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
 
+/**
+ * Builds a visible step beside Borya toward an out-of-reach target. Never
+ * teleports or levitates him; he must walk/jump onto the placed block.
+ */
+function tryBuildReachStep(borya, state, targetPos, tick) {
+  if (state.fainted || state.sleeping) return false;
+  if (tick - stuckTracker.lastPillarTick < 12) return false;
+
   const loc = borya.location;
   const dim = borya.dimension;
   const bx = Math.floor(loc.x);
@@ -241,11 +249,3 @@ function takeLootFromBag(borya, loot) {
       }
       remaining -= take;
       taken[id] = (taken[id] || 0) + take;
-    }
-  }
-  return taken;
-}
-
-function handLootToPlayer(borya, state, owner, loot) {
-  const taken = takeLootFromBag(borya, loot);
-  const pInv = owner.getComponent(EntityComponentTypes.Inventory)?.container;

@@ -1,4 +1,6 @@
-# BehaviorPack/scripts/state.js lines 251-300
+# BehaviorPack/scripts/state.js lines 251-302
+  }
+}
 
 export function hasFightSkill(state, skillId) {
   return state.fight.unlocked.includes(skillId);

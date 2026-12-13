@@ -1,4 +1,4 @@
-# ResourcePack/entity/borya.entity.json lines 1-90
+# ResourcePack/entity/borya.entity.json lines 1-94
 {
   "format_version": "1.10.0",
   "minecraft:client_entity": {
@@ -57,9 +57,13 @@
         "expression_sleepy": "animation.borya.expression_sleepy",
         "expression_curious": "animation.borya.expression_curious",
         "swing": "animation.borya.swing",
-        "eyes": "animation.borya.eyes"
+        "eyes": "animation.borya.eyes",
+        "crouch": "animation.borya.crouch"
       },
       "scripts": {
+        "pre_animation": [
+          "v.tcos0 = math.cos(query.modified_distance_moved * 38.17) * query.modified_move_speed * 57.3;"
+        ],
         "scale": "0.94",
         "animate": [
           "bob_controller",

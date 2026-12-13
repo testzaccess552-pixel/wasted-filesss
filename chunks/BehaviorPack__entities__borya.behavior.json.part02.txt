@@ -1,4 +1,13 @@
 # BehaviorPack/entities/borya.behavior.json lines 251-500
+          "mob",
+          "borya_seat_owner"
+        ]
+      },
+      "minecraft:nameable": {
+        "always_show": true,
+        "allow_name_tag_renaming": false
+      },
+      "minecraft:tameable": {
         "probability": 1.0,
         "tame_event": {
           "event": "borya:on_tame",
@@ -240,12 +249,3 @@
       },
       "borya:set_stay": {
         "remove": {
-          "component_groups": [
-            "borya:pose_sleeping",
-            "borya:pose_fainted",
-            "borya:ai_follow",
-            "borya:ai_manual",
-            "borya:ai_free",
-            "borya:ai_command",
-            "borya:speed_tired",
-            "borya:speed_sprint",

@@ -1,4 +1,7 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+
+const UNPLACEABLE_TARGETS = new Set([
+  "minecraft:water", "minecraft:flowing_water",
   "minecraft:lava", "minecraft:flowing_lava"
 ]);
 const badPlacementTypes = new Set();
@@ -218,10 +221,15 @@ function setActionProperty(borya, value) {
 }
 
 const SWING_TICKS = 6;
+// Native swing layered on the custom one. Flip to false if it double-swings in game.
+const NATIVE_SWING = true;
 function flashAction(borya, value, ticks = SWING_TICKS) {
   const token = (actionTokens.get(borya.id) || 0) + 1;
   actionTokens.set(borya.id, token);
   setActionProperty(borya, value);
+  if (NATIVE_SWING && value === 1) {
+    try { borya.playAnimation("animation.humanoid.attack.rotations", { blendOutTime: 0.15 }); } catch {}
+  }
   system.runTimeout(() => {
     if (actionTokens.get(borya.id) !== token) return;
     try {
@@ -241,11 +249,3 @@ function showHeldItem(borya, itemId) {
     try { borya.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId} 1`); } catch {}
   }
 }
-
-/**
- * Builds a visible step beside Borya toward an out-of-reach target. Never
- * teleports or levitates him; he must walk/jump onto the placed block.
- */
-function tryBuildReachStep(borya, state, targetPos, tick) {
-  if (state.fainted || state.sleeping) return false;
-  if (tick - stuckTracker.lastPillarTick < 12) return false;

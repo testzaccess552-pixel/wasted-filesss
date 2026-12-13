@@ -1,4 +1,7 @@
 # BehaviorPack/scripts/ai.js lines 751-1000
+  for (const id of candidates) {
+    try {
+      borya.dimension.spawnParticle(id, {
         x: pos.x + 0.5,
         y: pos.y + 0.5,
         z: pos.z + 0.5
@@ -246,6 +249,3 @@ const REACH_DISTANCE = REACH_HARD;
 const SWING_INTERVAL = 5;
 // Swings needed before a block gives way (scaled by hardness below).
 const SWINGS_TO_BREAK = 3;
-
-const UNPLACEABLE_TARGETS = new Set([
-  "minecraft:water", "minecraft:flowing_water",

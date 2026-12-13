@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+
+export function checkBoryaMilestones(borya, state) {
+  const pts = state.borya.playTicks;
+  const tActs = state.trustActions;
+
+  if (!state.trustReady && (pts >= 1200 || tActs >= 4)) {
+    state.trustReady = true;
+    sayText(borya, "Alright, I see you can handle yourself! Use your Guide Book whenever you want my help.", {
       cooldownKey: "trust_ready"
     });
   }
@@ -241,11 +249,3 @@ function putCraftingTableBack(borya, state) {
   const container = getBoryaContainer(borya);
   if (container) addBagItem(borya, container, "minecraft:crafting_table", 1);
   else {
-    try { borya.dimension.spawnItem(new ItemStack("minecraft:crafting_table", 1), borya.location); } catch {}
-  }
-  refreshBagSummary(borya, state);
-}
-
-function cancelCraftingOrder(borya, state, order) {
-  if (!order?.tablePos) return;
-  try {

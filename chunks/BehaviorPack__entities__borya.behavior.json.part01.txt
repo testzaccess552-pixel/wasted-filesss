@@ -33,6 +33,15 @@
           ],
           "default": 0,
           "client_sync": true
+        },
+        "borya:crouch": {
+          "type": "int",
+          "range": [
+            0,
+            1
+          ],
+          "default": 0,
+          "client_sync": true
         }
       }
     },
@@ -240,12 +249,3 @@
           "borya",
           "cat",
           "companion",
-          "mob",
-          "borya_seat_owner"
-        ]
-      },
-      "minecraft:nameable": {
-        "always_show": true,
-        "allow_name_tag_renaming": false
-      },
-      "minecraft:tameable": {

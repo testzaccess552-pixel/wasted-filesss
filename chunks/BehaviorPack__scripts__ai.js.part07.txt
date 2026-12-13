@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+    }
+  }
+  return taken;
+}
+
+function handLootToPlayer(borya, state, owner, loot) {
+  const taken = takeLootFromBag(borya, loot);
+  const pInv = owner.getComponent(EntityComponentTypes.Inventory)?.container;
   let moved = 0;
   for (const [id, amount] of Object.entries(taken)) {
     if (amount <= 0) continue;
@@ -241,11 +249,3 @@ export function awardMineXp(borya, state, amount) {
   }
   saveState();
 }
-
-export function checkBoryaMilestones(borya, state) {
-  const pts = state.borya.playTicks;
-  const tActs = state.trustActions;
-
-  if (!state.trustReady && (pts >= 1200 || tActs >= 4)) {
-    state.trustReady = true;
-    sayText(borya, "Alright, I see you can handle yourself! Use your Guide Book whenever you want my help.", {

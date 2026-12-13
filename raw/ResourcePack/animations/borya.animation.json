@@ -141,30 +141,82 @@
     },
     "animation.borya.swing": {
       "loop": false,
-      "animation_length": 0.3,
+      "animation_length": 0.6,
       "bones": {
         "rightArm": {
           "rotation": {
             "0.0": {
               "post": [
-                -90.0,
+                -130.0,
                 0.0,
                 0.0
               ]
             },
-            "0.15": [
-              -20.0,
+            "0.3": [
+              10.0,
               0.0,
               0.0
             ],
-            "0.3": {
+            "0.6": {
               "post": [
-                -90.0,
+                -130.0,
                 0.0,
                 0.0
               ]
             }
           }
+        }
+      }
+    },
+    "animation.borya.crouch": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "position": [
+            0.0,
+            -3.0,
+            0.0
+          ],
+          "rotation": [
+            22.0,
+            0.0,
+            0.0
+          ]
+        },
+        "head": {
+          "rotation": [
+            -22.0,
+            0.0,
+            0.0
+          ]
+        },
+        "rightArm": {
+          "rotation": [
+            -24.0,
+            0.0,
+            6.0
+          ]
+        },
+        "leftArm": {
+          "rotation": [
+            -24.0,
+            0.0,
+            -6.0
+          ]
+        },
+        "rightLeg": {
+          "rotation": [
+            -18.0,
+            0.0,
+            0.0
+          ]
+        },
+        "leftLeg": {
+          "rotation": [
+            -18.0,
+            0.0,
+            0.0
+          ]
         }
       }
     }

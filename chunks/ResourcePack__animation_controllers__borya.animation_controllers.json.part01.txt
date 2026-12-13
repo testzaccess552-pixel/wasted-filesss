@@ -1,4 +1,4 @@
-# ResourcePack/animation_controllers/borya.animation_controllers.json lines 1-98
+# ResourcePack/animation_controllers/borya.animation_controllers.json lines 1-112
 {
   "format_version": "1.10.0",
   "animation_controllers": {
@@ -12,6 +12,9 @@
             },
             {
               "swinging": "query.property('borya:action') > 0"
+            },
+            {
+              "crouch": "query.property('borya:crouch') == 1"
             },
             {
               "expression_happy": "query.property('borya:expression') == 2"
@@ -35,6 +38,17 @@
           "transitions": [
             {
               "default": "query.property('borya:action') <= 0"
+            }
+          ]
+        },
+        "crouch": {
+          "blend_transition": 0.1,
+          "animations": [
+            "crouch"
+          ],
+          "transitions": [
+            {
+              "default": "query.property('borya:crouch') == 0"
             }
           ]
         },

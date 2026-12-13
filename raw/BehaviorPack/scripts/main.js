@@ -442,6 +442,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
           state.sleeping = false;
           state.activeOrder = null;
           state.task = "faint";
+          state.faintStartTick = 0;
           syncBoryaBehavior(borya, state);
           say(borya, "faint_fall", { mad: true, cooldownTicks: 100 });
         }

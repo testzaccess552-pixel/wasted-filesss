@@ -1,4 +1,12 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+    stepActiveOrder(borya, state, tick);
+    return;
+  }
+
+  // Walking to assigned bed when sleepy/night
+  if (state.sleeping && state.bedPos && borya.dimension.id === state.bedDim) {
+    const dBed = dist(borya.location, state.bedPos);
+    if (dBed > 2.0 && dBed < 24) {
       const bedTarget = { x: state.bedPos.x + 0.5, y: state.bedPos.y, z: state.bedPos.z + 0.5 };
       trackStuck(borya, state, tick, bedTarget);
       steerToward(borya, bedTarget, SCRIPT_WALK_SPEED);
@@ -241,11 +249,3 @@ function scanFrontHostile(borya, radius) {
     } catch {}
     for (const m of list) {
       const dx = m.location.x - borya.location.x;
-      const dz = m.location.z - borya.location.z;
-      const d = Math.hypot(dx, dz) || 1;
-      if ((view.x * dx + view.z * dz) / d > 0.5) return m;
-    }
-    return null;
-  } catch {
-    return null;
-  }

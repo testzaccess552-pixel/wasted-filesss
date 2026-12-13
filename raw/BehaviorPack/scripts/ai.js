@@ -383,7 +383,10 @@ export function mountSeat(borya, state) {
       seat = borya.dimension.spawnEntity(SEAT_ID, borya.location);
       state.seatEntityId = seat.id;
     }
-    try { seat.teleport(borya.location); } catch {}
+    // ponytail: -1.0 is a starting guess; tune in game so Borya sits on the ground.
+    try {
+      seat.teleport({ x: borya.location.x, y: borya.location.y - 1.0, z: borya.location.z });
+    } catch {}
     borya.runCommand(`ride @s start_riding @e[type=borya:seat,c=1]`);
     saveState();
     return true;
@@ -1217,10 +1220,15 @@ function setActionProperty(borya, value) {
 }
 
 const SWING_TICKS = 6;
+// Native swing layered on the custom one. Flip to false if it double-swings in game.
+const NATIVE_SWING = true;
 function flashAction(borya, value, ticks = SWING_TICKS) {
   const token = (actionTokens.get(borya.id) || 0) + 1;
   actionTokens.set(borya.id, token);
   setActionProperty(borya, value);
+  if (NATIVE_SWING && value === 1) {
+    try { borya.playAnimation("animation.humanoid.attack.rotations", { blendOutTime: 0.15 }); } catch {}
+  }
   system.runTimeout(() => {
     if (actionTokens.get(borya.id) !== token) return;
     try {
@@ -3049,6 +3057,10 @@ function setPropertySafe(entity, key, value) {
   try { entity.setProperty(key, value); } catch {}
 }
 
+// Crouch route: true = native sneaking controller only, false = custom borya:crouch animation.
+// Flip to false if query.is_sneaking does not follow the JS flag in game.
+const NATIVE_CROUCH = true;
+
 let expressionHold = 0;
 
 export function setExpression(borya, value, ticks = 40) {
@@ -3078,6 +3090,11 @@ export function tickAmbience(borya, state, tick) {
   const crouching = !busy && tick < vibeState.crouchUntil;
   state.crouching = crouching;
   try { borya.isSneaking = crouching; } catch {}
+  // Native crouch: isSneaking is writable for any entity. Custom borya:crouch is the fallback.
+  const nativeCrouch = Boolean(!busy && owner && owner.isValid && owner.isSneaking && state.mode === "follow");
+  if (nativeCrouch) { try { borya.isSneaking = true; } catch {} }
+  const crouchProp = NATIVE_CROUCH ? 0 : (nativeCrouch ? 1 : 0);
+  setPropertySafe(borya, "borya:crouch", crouchProp);
 
   // --- expression -------------------------------------------------------
   let expr = EXPRESSION_NORMAL;
@@ -3176,8 +3193,11 @@ export function tickBoryaSlow(tick) {
   if (state.fainted) {
     state.meters.energy = clampMeter(state.meters.energy + 0.045);
     state.task = "faint";
-    if (state.meters.energy >= 4.0 && state.meters.hunger >= 2.0) {
+    if (!state.faintStartTick) state.faintStartTick = tick;
+    const faintTicks = tick - (state.faintStartTick || tick);
+    if (faintTicks >= 200 && state.meters.energy >= 4.0 && state.meters.hunger >= 2.0) {
       state.fainted = false;
+      state.faintStartTick = 0;
       state.tired = false;
       state.task = "idle";
       syncBoryaBehavior(borya, state);
@@ -3189,8 +3209,11 @@ export function tickBoryaSlow(tick) {
     state.task = "sleep";
     const tod = world.getTimeOfDay();
     const isDay = tod >= 0 && tod < 12000;
-    if ((isDay && state.meters.energy >= 9.0) || (state.meters.energy >= 10.0 && isDay)) {
+    const sleptTicks = tick - (state.sleepStartTick || tick);
+    if (!state.sleepStartTick) state.sleepStartTick = tick;
+    if (isDay && state.meters.energy >= 10.0 && sleptTicks >= 300) {
       state.sleeping = false;
+      state.sleepStartTick = 0;
       state.tired = false;
       state.task = "idle";
       syncBoryaBehavior(borya, state);
@@ -3224,6 +3247,7 @@ export function tickBoryaSlow(tick) {
     state.sleeping = false;
     state.activeOrder = null;
     state.task = "faint";
+    state.faintStartTick = 0;
     syncBoryaBehavior(borya, state);
     say(borya, "faint_fall", { cooldownTicks: 120 });
     if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.faint"] || "Borya fainted, he needs rest."));
@@ -3235,6 +3259,7 @@ export function tickBoryaSlow(tick) {
     if ((isNight || state.tired) && state.bedPos && borya.dimension.id === state.bedDim) {
       if (dist(borya.location, state.bedPos) <= 22 && !isAngry(state, tick)) {
         state.sleeping = true;
+        state.sleepStartTick = tick;
         state.task = "sleep";
         syncBoryaBehavior(borya, state);
         say(borya, "goodnight", { cooldownTicks: 600 });

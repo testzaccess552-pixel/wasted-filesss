@@ -1,4 +1,29 @@
-# BehaviorPack/scripts/ai.js lines 3251-3355
+# BehaviorPack/scripts/ai.js lines 3251-3380
+    syncBoryaBehavior(borya, state);
+    say(borya, "faint_fall", { cooldownTicks: 120 });
+    if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.faint"] || "Borya fainted, he needs rest."));
+  }
+
+  const tod = world.getTimeOfDay();
+  const isNight = tod >= 12500 && tod <= 23500;
+  if (!state.fainted && !state.sleeping && !state.activeOrder) {
+    if ((isNight || state.tired) && state.bedPos && borya.dimension.id === state.bedDim) {
+      if (dist(borya.location, state.bedPos) <= 22 && !isAngry(state, tick)) {
+        state.sleeping = true;
+        state.sleepStartTick = tick;
+        state.task = "sleep";
+        syncBoryaBehavior(borya, state);
+        say(borya, "goodnight", { cooldownTicks: 600 });
+      }
+    } else if (isNight && !state.bedPos && state.trustReady) {
+      say(borya, "ask_bed_wanted", { cooldownTicks: 1200 });
+    }
+  }
+
+  if (!state.fainted && !state.sleeping && isRaining(borya.dimension)) {
+    say(borya, "rain_start", { cooldownTicks: 600 });
+  }
+
   if (tick % 40 === 0) {
     checkWallingTrap(borya, state, owner, tick);
   }
