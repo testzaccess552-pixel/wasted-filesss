@@ -10,19 +10,7 @@
               "sleeping": "query.is_sleeping || query.variant == 2 || query.variant == 3"
             },
             {
-              "sitting": "query.variant == 1"
-            },
-            {
-              "breaking": "query.property('borya:action') == 1"
-            },
-            {
-              "placing": "query.property('borya:action') == 2"
-            },
-            {
-              "using": "query.property('borya:action') == 3"
-            },
-            {
-              "expression_blink": "query.property('borya:expression') == 1"
+              "swinging": "query.property('borya:action') > 0"
             },
             {
               "expression_happy": "query.property('borya:expression') == 2"
@@ -38,77 +26,30 @@
             }
           ]
         },
-        "breaking": {
+        "swinging": {
           "blend_transition": 0.05,
           "animations": [
-            "break"
+            "swing"
           ],
           "transitions": [
             {
-              "default": "query.property('borya:action') != 1"
-            }
-          ]
-        },
-        "placing": {
-          "blend_transition": 0.05,
-          "animations": [
-            "place"
-          ],
-          "transitions": [
-            {
-              "default": "query.property('borya:action') != 2"
-            }
-          ]
-        },
-        "using": {
-          "blend_transition": 0.05,
-          "animations": [
-            "use"
-          ],
-          "transitions": [
-            {
-              "default": "query.property('borya:action') != 3"
-            }
-          ]
-        },
-        "sitting": {
-          "animations": [
-            "sit"
-          ],
-          "transitions": [
-            {
-              "sleeping": "query.is_sleeping || query.variant == 2 || query.variant == 3"
-            },
-            {
-              "default": "query.variant != 1"
+              "default": "query.property('borya:action') <= 0"
             }
           ]
         },
         "sleeping": {
+          "blend_transition": 0.2,
           "animations": [
             "sleep"
           ],
           "transitions": [
             {
-              "sitting": "!query.is_sleeping && query.variant == 1"
-            },
-            {
-              "default": "!query.is_sleeping && query.variant != 2 && query.variant != 3 && query.variant != 1"
+              "default": "!query.is_sleeping && query.variant != 2 && query.variant != 3"
             }
           ]
         },
-        "expression_blink": {
-          "animations": [
-            "expression_blink"
-          ],
-          "transitions": [
-            {
-              "default": "query.property('borya:expression') != 1"
-            }
-          ],
-          "blend_transition": 0.1
-        },
         "expression_happy": {
+          "blend_transition": 0.1,
           "animations": [
             "expression_happy"
           ],
@@ -116,10 +57,10 @@
             {
               "default": "query.property('borya:expression') != 2"
             }
-          ],
-          "blend_transition": 0.1
+          ]
         },
         "expression_angry": {
+          "blend_transition": 0.1,
           "animations": [
             "expression_angry"
           ],
@@ -127,10 +68,10 @@
             {
               "default": "query.property('borya:expression') != 3"
             }
-          ],
-          "blend_transition": 0.1
+          ]
         },
         "expression_sleepy": {
+          "blend_transition": 0.1,
           "animations": [
             "expression_sleepy"
           ],
@@ -138,10 +79,10 @@
             {
               "default": "query.property('borya:expression') != 4"
             }
-          ],
-          "blend_transition": 0.1
+          ]
         },
         "expression_curious": {
+          "blend_transition": 0.1,
           "animations": [
             "expression_curious"
           ],
@@ -149,8 +90,7 @@
             {
               "default": "query.property('borya:expression') != 5"
             }
-          ],
-          "blend_transition": 0.1
+          ]
         }
       }
     }

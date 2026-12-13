@@ -1,126 +1,103 @@
-# ResourcePack/animations/borya.animation.json lines 1-250
+# ResourcePack/animations/borya.animation.json lines 1-172
 {
   "format_version": "1.8.0",
   "animations": {
-    "animation.borya.look_at_target": {
+    "animation.borya.eyes": {
       "loop": true,
       "bones": {
-        "head": {
-          "rotation": [
-            "query.target_x_rotation",
-            "query.target_y_rotation",
-            0.0
-          ]
-        }
-      }
-    },
-    "animation.borya.idle": {
-      "loop": true,
-      "bones": {
-        "rightArm": {
-          "rotation": [
-            "math.sin(query.life_time * 80.0) * 2.5",
-            0.0,
-            2.0
-          ]
-        },
-        "leftArm": {
-          "rotation": [
-            "-math.sin(query.life_time * 80.0) * 2.5",
-            0.0,
-            -2.0
-          ]
-        }
-      }
-    },
-    "animation.borya.move": {
-      "loop": true,
-      "bones": {
-        "leftLeg": {
-          "rotation": [
-            "math.cos(query.modified_distance_moved * 38.17) * 57.3 * query.modified_move_speed",
-            0.0,
-            0.0
-          ]
-        },
-        "rightLeg": {
-          "rotation": [
-            "-math.cos(query.modified_distance_moved * 38.17) * 57.3 * query.modified_move_speed",
-            0.0,
-            0.0
-          ]
-        },
-        "leftArm": {
-          "rotation": [
-            "-math.cos(query.modified_distance_moved * 38.17) * 48.0 * query.modified_move_speed",
-            0.0,
-            0.0
-          ]
-        },
-        "rightArm": {
-          "rotation": [
-            "math.cos(query.modified_distance_moved * 38.17) * 48.0 * query.modified_move_speed",
-            0.0,
-            0.0
-          ]
-        }
-      }
-    },
-    "animation.borya.attack": {
-      "loop": true,
-      "bones": {
-        "rightArm": {
-          "rotation": [
-            "-math.sin(variable.attack_time * 180.0) * 95.0",
-            "-math.sin(variable.attack_time * 180.0) * 18.0",
-            0.0
-          ]
-        },
-        "leftArm": {
-          "rotation": [
-            "-math.sin(variable.attack_time * 180.0) * 25.0",
-            0.0,
-            0.0
-          ]
-        }
-      }
-    },
-    "animation.borya.sit": {
-      "loop": true,
-      "bones": {
-        "body": {
+        "pupil_left": {
           "position": [
-            0.0,
-            -8.5,
-            0.0
-          ]
-        },
-        "rightLeg": {
-          "rotation": [
-            -72.0,
-            14.0,
-            0.0
-          ]
-        },
-        "leftLeg": {
-          "rotation": [
-            -72.0,
-            -14.0,
-            0.0
-          ]
-        },
-        "rightArm": {
-          "rotation": [
-            -28.0,
+            "math.sin(query.anim_time * 180) * 0.5",
             0.0,
             0.0
           ]
         },
-        "leftArm": {
-          "rotation": [
-            -28.0,
+        "pupil_right": {
+          "position": [
+            "math.sin(query.anim_time * 180) * 0.5",
             0.0,
             0.0
+          ]
+        }
+      }
+    },
+    "animation.borya.anger_emblem": {
+      "loop": true,
+      "bones": {
+        "anger_emblem": {
+          "scale": [
+            "query.property('borya:expression') == 3 ? 1.0 : 0.0",
+            "query.property('borya:expression') == 3 ? 1.0 : 0.0",
+            "query.property('borya:expression') == 3 ? 1.0 : 0.0"
+          ]
+        }
+      }
+    },
+    "animation.borya.expression_happy": {
+      "loop": true,
+      "bones": {
+        "eyebrow_left": {
+          "rotation": [
+            0,
+            0,
+            -12
+          ]
+        },
+        "eyebrow_right": {
+          "rotation": [
+            0,
+            0,
+            12
+          ]
+        }
+      }
+    },
+    "animation.borya.expression_angry": {
+      "loop": true,
+      "bones": {
+        "eyebrow_left": {
+          "rotation": [
+            0,
+            0,
+            18
+          ]
+        },
+        "eyebrow_right": {
+          "rotation": [
+            0,
+            0,
+            -18
+          ]
+        }
+      }
+    },
+    "animation.borya.expression_sleepy": {
+      "loop": true,
+      "bones": {
+        "eyelid_left": {
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "eyelid_right": {
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "animation.borya.expression_curious": {
+      "loop": true,
+      "bones": {
+        "eyebrow_right": {
+          "rotation": [
+            0,
+            0,
+            14
           ]
         }
       }
@@ -163,89 +140,34 @@
         }
       }
     },
-    "animation.borya.sneak": {
-      "loop": true,
-      "bones": {
-        "body": {
-          "position": [
-            0.0,
-            -2.5,
-            0.0
-          ],
-          "rotation": [
-            24.0,
-            0.0,
-            0.0
-          ]
-        },
-        "head": {
-          "rotation": [
-            -20.0,
-            0.0,
-            0.0
-          ]
-        }
-      }
-    },
-    "animation.borya.break": {
-      "loop": true,
+    "animation.borya.swing": {
+      "loop": false,
+      "animation_length": 0.3,
       "bones": {
         "rightArm": {
-          "rotation": [
-            "-95.0 + math.sin(query.anim_time * 1.2566) * 55.0",
-            0.0,
-            0.0
-          ]
-        },
-        "leftArm": {
-          "rotation": [
-            "-12.0 + math.sin(query.anim_time * 1.2566 + 3.14159) * 12.0",
-            0.0,
-            0.0
-          ]
-        },
-        "body": {
-          "rotation": [
-            "math.sin(query.anim_time * 1.2566) * 3.5",
-            0.0,
-            0.0
-          ]
-        },
-        "head": {
-          "rotation": [
-            "18.0 + math.sin(query.anim_time * 1.2566) * 3.0",
-            0.0,
-            0.0
-          ]
+          "rotation": {
+            "0.0": {
+              "post": [
+                -90.0,
+                0.0,
+                0.0
+              ]
+            },
+            "0.15": [
+              -20.0,
+              0.0,
+              0.0
+            ],
+            "0.3": {
+              "post": [
+                -90.0,
+                0.0,
+                0.0
+              ]
+            }
+          }
         }
       }
-    },
-    "animation.borya.place": {
-      "loop": true,
-      "bones": {
-        "rightArm": {
-          "rotation": [
-            "-80.0 + math.sin(query.anim_time * 1.2566) * 14.0",
-            0.0,
-            4.0
-          ]
-        },
-        "leftArm": {
-          "rotation": [
-            "-80.0 + math.sin(query.anim_time * 1.2566 + 1.5708) * 14.0",
-            0.0,
-            -4.0
-          ]
-        },
-        "body": {
-          "rotation": [
-            "9.0 + math.sin(query.anim_time * 1.2566) * 2.0",
-            0.0,
-            0.0
-          ]
-        },
-        "head": {
-          "rotation": [
-            "22.0",
-            0.0,
-            0.0
+    }
+  }
+}

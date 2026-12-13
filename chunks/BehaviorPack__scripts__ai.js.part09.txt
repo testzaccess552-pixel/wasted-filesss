@@ -1,4 +1,94 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+    const table = borya.dimension.getBlock(order.tablePos);
+    if (table && table.typeId === "minecraft:crafting_table") {
+      borya.dimension.setBlockType(order.tablePos, "minecraft:air");
+      try { borya.dimension.playSound("dig.wood", order.tablePos, { volume: 0.7, pitch: 1.0 }); } catch {}
+      putCraftingTableBack(borya, state);
+    }
+  } catch {}
+}
+
+function stepCraftingOrder(borya, state, order, tick) {
+  const dim = borya.dimension;
+  state.task = "craft_item";
+
+  if (tick - order.startedTick > 600) {
+    cancelCraftingOrder(borya, state, order);
+    say(borya, "craft_table_fail", { cooldownTicks: 300 });
+    finishOrder(borya, state, "idle");
+    return;
+  }
+
+  if (order.stage === "place") {
+    const spot = findCraftTableSpot(borya);
+    if (!spot) {
+      say(borya, "craft_no_room", { cooldownTicks: 300 });
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    showHeldItem(borya, "minecraft:crafting_table");
+    if (!placeBlockFromBag(borya, state, spot, "minecraft:crafting_table", true)) {
+      sayText(borya, "Placement failed: " + lastPlacementReason, { cooldownKey: "craft_place_fail" });
+      say(borya, "craft_table_fail", { cooldownTicks: 300 });
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    order.tablePos = spot;
+    order.stage = "go";
+    order.actionTick = tick;
+    flashAction(borya, 2, SWING_TICKS);
+    playSwingFeedback(borya, spot, "random.wood_click", 1.0);
+    say(borya, "craft_table_place", { cooldownTicks: 180 });
+    return;
+  }
+
+  if (!order.tablePos) {
+    finishOrder(borya, state, "idle");
+    return;
+  }
+
+  let table = null;
+  try { table = dim.getBlock(order.tablePos); } catch {}
+  if (!table || table.typeId !== "minecraft:crafting_table") {
+    say(borya, "craft_table_fail", { cooldownTicks: 300 });
+    finishOrder(borya, state, "idle");
+    return;
+  }
+
+  const tableCenter = {
+    x: order.tablePos.x + 0.5,
+    y: order.tablePos.y + 1,
+    z: order.tablePos.z + 0.5
+  };
+
+  if (order.stage === "go") {
+    // Walk to the table using the A* service when the way is blocked.
+    if (dist(borya.location, tableCenter) > 1.8) {
+      const waypoint = pathStepToward(borya, state, order.tablePos, tick, SCRIPT_COMMAND_SPEED);
+      if (!waypoint) {
+        trackStuck(borya, state, tick, tableCenter);
+        steerToward(borya, tableCenter, SCRIPT_COMMAND_SPEED);
+      }
+      return;
+    }
+    order.stage = "use";
+    order.actionTick = tick;
+    order.useCount = 0;
+    return;
+  }
+
+  if (order.stage === "use") {
+    // A real crafting session takes time: 40-60 ticks of hand work.
+    const useTicks = 50;
+    if (tick - order.actionTick < useTicks) {
+      if (tick - (order.swingTick ?? order.actionTick) >= SWING_INTERVAL) {
+        order.swingTick = tick;
+        order.useCount = (order.useCount || 0) + 1;
+        showHeldItem(borya, "minecraft:crafting_table");
+        flashAction(borya, 3, SWING_TICKS);
+        playSwingFeedback(borya, order.tablePos, "random.wood_click", 1.0);
+      }
+      return;
     }
     order.stage = "craft";
     order.actionTick = tick;
@@ -29,7 +119,7 @@
     if (tick - order.actionTick < SWING_INTERVAL) return;
     order.actionTick = tick;
     order.breakSwings = (order.breakSwings || 0) + 1;
-    flashAction(borya, 1, SWING_INTERVAL + 1);
+    flashAction(borya, 1, SWING_TICKS);
     playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
     if (order.breakSwings < SWINGS_TO_BREAK) return;
     try {
@@ -159,93 +249,3 @@ function stepActiveOrder(borya, state, tick) {
     if (isRaining(dim)) {
       if (order.progress > 0) { beginDelivery(borya, state, order, tick, "chop_wood"); return; }
       say(borya, "wood_rain_stop");
-      finishOrder(borya, state, "hiding_rain");
-      return;
-    }
-    if (state.tired) {
-      if (order.progress > 0) { beginDelivery(borya, state, order, tick, "chop_wood"); return; }
-      say(borya, "wood_tired_stop");
-      finishOrder(borya, state, "idle");
-      return;
-    }
-    state.task = "chop_wood";
-    const chopDeadline = order.durationTicks || 2400;
-    if (tick - order.startedTick >= chopDeadline) {
-      beginDelivery(borya, state, order, tick, "chop_wood");
-      return;
-    }
-
-    // Re-use cached targetPos unless null/stale or broken
-    let targetPos = order.targetPos;
-    if (targetPos) {
-      try {
-        const cur = dim.getBlock(targetPos);
-        if (!cur || !LOG_BLOCKS.has(cur.typeId)) targetPos = null;
-      } catch {
-        targetPos = null;
-      }
-    }
-    if (!targetPos) {
-      if (order.lastScanTick && tick - order.lastScanTick < 10) return;
-      order.lastScanTick = tick;
-      const found = findNearestBlock(dim, loc, 4, 9, b => LOG_BLOCKS.has(b.typeId));
-      if (!found) {
-        if (order.progress > 0) { beginDelivery(borya, state, order, tick, "chop_wood"); return; }
-        say(borya, "wood_none", { cooldownTicks: 60 });
-        finishOrder(borya, state, "idle");
-        return;
-      }
-      targetPos = found.pos;
-      order.targetPos = targetPos;
-    }
-
-    const centerTarget = { x: targetPos.x + 0.5, y: targetPos.y, z: targetPos.z + 0.5 };
-    if (!approachTarget(borya, state, targetPos, tick)) {
-      say(borya, "out_of_reach", { cooldownTicks: 600 });
-      if (tryBuildReachStep(borya, state, centerTarget, tick)) return;
-      return;
-    }
-
-    const broke = runBreakCycle(borya, state, order, targetPos, tick, {
-      holdItem: state.gear.mainhand,
-      toolKind: "axe",
-      expectType: "log",
-      sound: "dig.wood",
-      hardness: getMiningHardness(getBlockSafe(dim, targetPos)?.typeId),
-      onBreak: () => {
-        try {
-          const blk = dim.getBlock(targetPos);
-          if (blk && LOG_BLOCKS.has(blk.typeId)) {
-            const logId = blk.typeId;
-            blk.setType("minecraft:air");
-            deductToolDurability(borya, state);
-            const container = getBoryaContainer(borya);
-            if (container) container.addItem(new ItemStack(logId, 1));
-            else dim.spawnItem(new ItemStack(logId, 1), targetPos);
-            addLoot(order, logId, 1);
-            state.meters.energy = clampMeter(state.meters.energy - 0.12);
-            state.borya.playTicks += 40;
-            order.progress += 1;
-          }
-        } catch {}
-      }
-    });
-    if (!broke) return;
-    order.targetPos = null;
-
-    if (order.progress >= order.targetCount || tick - order.startedTick >= chopDeadline) {
-      beginDelivery(borya, state, order, tick, "chop_wood");
-    }
-    return;
-  }
-
-  if (order.type === "go_mining") {
-    if (state.tired) {
-      if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
-      say(borya, "mine_tired_stop");
-      finishOrder(borya, state, "idle");
-      return;
-    }
-    state.task = "go_mining";
-    const mineDeadline = order.durationTicks || 2400;
-    if (tick - order.startedTick >= mineDeadline) {

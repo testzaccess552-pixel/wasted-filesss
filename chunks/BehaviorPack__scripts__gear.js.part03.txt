@@ -1,7 +1,4 @@
 # BehaviorPack/scripts/gear.js lines 501-750
-    remaining -= take;
-  }
-  return remaining === 0;
 }
 
 export function addBagItem(borya, container, itemId, amount = 1) {
@@ -249,3 +246,6 @@ export function runAutonomousCrafting(borya, state, sayFn) {
       return true;
     }
     return false;
+  };
+
+  const craftSelfSword = () => {

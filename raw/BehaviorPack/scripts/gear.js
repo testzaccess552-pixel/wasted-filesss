@@ -349,10 +349,7 @@ export function syncEquipmentVisual(borya, state) {
     }
   }
 
-  // Client-side holding pose (the right arm holds the item forward).
-  try {
-    borya.setProperty("borya:holding", Boolean(state.gear.mainhand));
-  } catch {}
+  // No holding pose: the item rides rightItem on the native rest arm.
 }
 
 export function countItemInBag(borya, predicate) {

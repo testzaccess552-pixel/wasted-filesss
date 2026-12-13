@@ -1,18 +1,4 @@
-# BehaviorPack/scripts/ai.js lines 3251-3369
-        state.sleeping = true;
-        state.task = "sleep";
-        syncBoryaBehavior(borya, state);
-        say(borya, "goodnight", { cooldownTicks: 600 });
-      }
-    } else if (isNight && !state.bedPos && state.trustReady) {
-      say(borya, "ask_bed_wanted", { cooldownTicks: 1200 });
-    }
-  }
-
-  if (!state.fainted && !state.sleeping && isRaining(borya.dimension)) {
-    say(borya, "rain_start", { cooldownTicks: 600 });
-  }
-
+# BehaviorPack/scripts/ai.js lines 3251-3355
   if (tick % 40 === 0) {
     checkWallingTrap(borya, state, owner, tick);
   }

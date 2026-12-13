@@ -276,6 +276,9 @@ export async function openActionWheel(player) {
   form.button(isFollowing ? "Stop following me" : "Follow me", "textures/items/lead");
   actions.push("toggle_follow");
 
+  form.button(state.mode === "sit" ? "Stand up / Follow me" : "Sit / Stay here", "textures/items/bed_red");
+  actions.push("toggle_stay");
+
   form.button("Go home", "textures/items/door_wood");
   actions.push("go_home");
 
@@ -401,6 +404,24 @@ export async function openActionWheel(player) {
       syncBoryaBehavior(borya, state);
       saveState();
       say(borya, "follow_me");
+    }
+    return;
+  }
+
+  if (choice === "toggle_stay") {
+    if (state.mode === "sit") {
+      state.mode = "follow";
+      state.task = "follow";
+      syncBoryaBehavior(borya, state);
+      saveState();
+      say(borya, "follow_me", { cooldownTicks: 200 });
+    } else {
+      state.mode = "sit";
+      state.activeOrder = null;
+      state.task = "idle";
+      syncBoryaBehavior(borya, state);
+      saveState();
+      say(borya, "sit_down", { cooldownTicks: 200 });
     }
     return;
   }

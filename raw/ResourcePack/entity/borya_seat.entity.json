@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "borya:seat",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/borya"
+      },
+      "geometry": {
+        "default": "geometry.borya_seat"
+      },
+      "render_controllers": [
+        "controller.render.borya_seat"
+      ]
+    }
+  }
+}

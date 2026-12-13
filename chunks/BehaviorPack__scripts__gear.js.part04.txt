@@ -1,7 +1,4 @@
-# BehaviorPack/scripts/gear.js lines 751-888
-  };
-
-  const craftSelfSword = () => {
+# BehaviorPack/scripts/gear.js lines 751-885
     const c = counts();
     if (c.iron >= 2 && c.sticks >= 1 && getSwordTierLimit(state) >= 3 && takeIron(2) && takeSticks(1)) {
       addBagItem(borya, container, "minecraft:iron_sword", 1);

@@ -151,7 +151,7 @@ function deductToolDurability(borya, state) {
         if (damage >= dur.maxDurability) {
           container.setItem(i, undefined);
           state.gear.mainhand = null;
-          try { borya.setProperty("borya:holding", false); } catch {}
+          
         } else {
           dur.damage = damage;
           container.setItem(i, it);
@@ -346,8 +346,103 @@ export function say(borya, dialogueKey, opts = {}) {
   return true;
 }
 
+const SEAT_ID = "borya:seat";
+
+/** True while Borya is mounted on anything (seat or another ride). */
+export function isRiding(borya) {
+  if (!borya || !borya.isValid) return false;
+  try {
+    const riding = borya.getComponent("minecraft:riding");
+    if (riding && riding.entityRidingOn) return true;
+  } catch {}
+  return false;
+}
+
+function findSeat(borya, state) {
+  if (state.seatEntityId) {
+    try {
+      const ent = world.getEntity(state.seatEntityId);
+      if (ent && ent.isValid) return ent;
+    } catch {}
+    state.seatEntityId = null;
+  }
+  try {
+    const list = borya.dimension.getEntities({ type: SEAT_ID, location: borya.location, maxDistance: 4 });
+    if (list.length) return list[0];
+  } catch {}
+  return null;
+}
+
+/** Puts Borya on an invisible seat so the native riding pose can play. */
+export function mountSeat(borya, state) {
+  if (!borya || !borya.isValid) return false;
+  if (isRiding(borya)) return true;
+  try {
+    let seat = findSeat(borya, state);
+    if (!seat) {
+      seat = borya.dimension.spawnEntity(SEAT_ID, borya.location);
+      state.seatEntityId = seat.id;
+    }
+    try { seat.teleport(borya.location); } catch {}
+    borya.runCommand(`ride @s start_riding @e[type=borya:seat,c=1]`);
+    saveState();
+    return true;
+  } catch (err) {
+    console.warn(`[Borya] seat mount failed: ${err}`);
+    return false;
+  }
+}
+
+/** Dismounts Borya and destroys the stored seat. Safe to call every tick. */
+export function unmountSeat(borya, state) {
+  if (!borya || !borya.isValid) return;
+  if (!isRiding(borya) && !state.seatEntityId) return;
+  try { borya.runCommand(`ride @s stop_riding`); } catch {}
+  let seat = null;
+  if (state.seatEntityId) {
+    try {
+      seat = world.getEntity(state.seatEntityId);
+    } catch {}
+    state.seatEntityId = null;
+  }
+  try { if (seat && seat.isValid) seat.remove(); } catch {}
+}
+
+/** Kills seats that lost their rider (slow-loop sweep). */
+export function sweepOrphanSeats(state) {
+  const ownId = state && state.seatEntityId ? state.seatEntityId : null;
+  try {
+    for (const dimId of DIMENSIONS) {
+      const dim = world.getDimension(dimId);
+      for (const seat of dim.getEntities({ type: SEAT_ID })) {
+        if (ownId && seat.id === ownId) continue;
+        try { seat.remove(); } catch {}
+      }
+    }
+  } catch {}
+}
+
+/**
+ * Keeps the seat in sync with the real state every slow tick: seated only in
+ * stay mode with no order, never while sleeping, fainted or in another mode.
+ */
+export function reconcileSeat(borya, state) {
+  if (!borya || !borya.isValid) return;
+  const wantSeat = state.mode === "sit" && !state.activeOrder &&
+                   !state.sleeping && !state.fainted;
+  const riding = isRiding(borya);
+  if (wantSeat && !riding) {
+    if (state.seatEntityId) { unmountSeat(borya, state); }
+    mountSeat(borya, state);
+  } else if (!wantSeat && (riding || state.seatEntityId)) {
+    unmountSeat(borya, state);
+  }
+}
+
 export function syncBoryaBehavior(borya, state, force = false) {
   if (!borya || !borya.isValid) return;
+  // Stay mode is the only state that seats Borya; everything else stands him up.
+  reconcileSeat(borya, state);
   try {
     const modeKey = state.fainted
       ? "faint"
@@ -366,7 +461,7 @@ export function syncBoryaBehavior(borya, state, force = false) {
         borya.triggerEvent("borya:set_sleep");
       } else if (state.activeOrder) {
         borya.triggerEvent("borya:set_command");
-      } else if (state.mode === "stay") {
+      } else if (state.mode === "sit") {
         borya.triggerEvent("borya:set_stay");
       } else if (state.mode === "free") {
         borya.triggerEvent("borya:set_free");
@@ -601,6 +696,7 @@ function addLoot(order, typeId, amount = 1) {
   order.loot[typeId] = (order.loot[typeId] || 0) + amount;
 }
 
+const IMPACT_TICK = 3;
 function breakBlockAt(borya, state, pos, trackOrder) {
   try {
     const blk = borya.dimension.getBlock(pos);
@@ -609,16 +705,26 @@ function breakBlockAt(borya, state, pos, trackOrder) {
     const center = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 };
     if (dist(borya.location, center) > REACH_HARD) return false;
     const typeId = blk.typeId;
-    if (state.gear.mainhand) showHeldItem(borya, state.gear.mainhand);
-    flashAction(borya, 1, 18);
-    borya.dimension.setBlockType(pos, "minecraft:air");
-    try { borya.dimension.playSound("dig.stone", pos, { volume: 0.7, pitch: 1.0 }); } catch {}
+    const dim = borya.dimension;
     const drop = blockDropFor(typeId);
-    if (drop) {
-      giveGathered(borya, state, drop, 1);
-      if (trackOrder) addLoot(trackOrder, drop, 1);
-    }
-    state.meters.energy = clampMeter(state.meters.energy - 0.03);
+    if (state.gear.mainhand) showHeldItem(borya, state.gear.mainhand);
+    flashAction(borya, 1, SWING_TICKS);
+    // Break on the swing's impact frame, re-checking reach right before removal.
+    system.runTimeout(() => {
+      try {
+        if (!borya || !borya.isValid) return;
+        const still = dim.getBlock(pos);
+        if (!still || still.typeId !== typeId) return;
+        if (dist(borya.location, center) > REACH_HARD) return;
+        dim.setBlockType(pos, "minecraft:air");
+        dim.playSound("dig.stone", pos, { volume: 0.7, pitch: 1.0 });
+        if (drop) {
+          giveGathered(borya, state, drop, 1);
+          if (trackOrder) addLoot(trackOrder, drop, 1);
+        }
+        state.meters.energy = clampMeter(state.meters.energy - 0.03);
+      } catch {}
+    }, IMPACT_TICK);
     return true;
   } catch {
     return false;
@@ -631,7 +737,6 @@ function breakBlockAt(borya, state, pos, trackOrder) {
  */
 export function playSwingFeedback(borya, pos, soundId = "dig.stone", pitch = 1.0) {
   if (!borya || !borya.isValid) return;
-  triggerActionSwing(borya);
   try {
     borya.dimension.playSound(soundId, pos, { volume: 0.7, pitch });
   } catch {}
@@ -729,7 +834,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
     order.swing = { pos: { ...targetPos }, tick, count: 0, tool: held || state.gear.mainhand };
     if (held) showHeldItem(borya, held);
     faceTarget(borya, targetPos);
-    flashAction(borya, 1, SWING_INTERVAL + 1);
+    flashAction(borya, 1, SWING_TICKS);
     playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
     return false;
   }
@@ -753,7 +858,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   swing.tick = tick;
   swing.count += 1;
   faceTarget(borya, targetPos);
-  flashAction(borya, 1, SWING_INTERVAL + 1);
+  flashAction(borya, 1, SWING_TICKS);
   playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
 
   // Issue 7: number of swings scales with block hardness and the equipped tool.
@@ -825,7 +930,7 @@ function tryBreakAround(borya, state, tick, targetPos) {
       const key = Math.floor(p.x) + ',' + Math.floor(p.y) + ',' + Math.floor(p.z);
       const sw = (stuckBreakSwings.get(key) || 0) + 1;
       stuckBreakSwings.set(key, sw);
-      flashAction(borya, 1, SWING_INTERVAL + 1);
+      flashAction(borya, 1, SWING_TICKS);
       playSwingFeedback(borya, p, 'dig.stone', 1.0);
       if (sw < SWINGS_TO_BREAK) continue;
       stuckBreakSwings.delete(key);
@@ -1061,7 +1166,7 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
   // Simulated-player placement: look, hold, swing.
   try { borya.lookAt(center); } catch {}
   showHeldItem(borya, typeId);
-  flashAction(borya, 2, SWING_INTERVAL + 1);
+  flashAction(borya, 2, SWING_TICKS);
 
   let placed = false;
   try {
@@ -1111,7 +1216,8 @@ function setActionProperty(borya, value) {
   try { borya.setProperty("borya:action", value); } catch {}
 }
 
-function flashAction(borya, value, ticks = 18) {
+const SWING_TICKS = 6;
+function flashAction(borya, value, ticks = SWING_TICKS) {
   const token = (actionTokens.get(borya.id) || 0) + 1;
   actionTokens.set(borya.id, token);
   setActionProperty(borya, value);
@@ -1121,19 +1227,6 @@ function flashAction(borya, value, ticks = 18) {
       if (borya && borya.isValid) setActionProperty(borya, 0);
     } catch {}
   }, ticks);
-}
-
-/**
- * Part 2 #1: fire the short player-like swing directly instead of waiting on
- * variable.attack_time, which never fires for custom mobs (no click input).
- */
-export function triggerActionSwing(borya) {
-  if (!borya || !borya.isValid) return;
-  try {
-    if (typeof borya.playAnimation === "function") {
-      borya.playAnimation("animation.borya.action_swing");
-    }
-  } catch {}
 }
 
 function showHeldItem(borya, itemId) {
@@ -1146,8 +1239,6 @@ function showHeldItem(borya, itemId) {
   if (!equipped) {
     try { borya.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId} 1`); } catch {}
   }
-  // Client-side holding pose.
-  try { borya.setProperty("borya:holding", true); } catch {}
 }
 
 /**
@@ -1195,7 +1286,7 @@ function tryBuildReachStep(borya, state, targetPos, tick) {
     const step = { x: cx + 0.5, y: by + 1, z: cz + 0.5 };
     stuckTracker.lastPillarTick = tick;
     if (state.activeOrder) state.activeOrder.pillarUses = (state.activeOrder.pillarUses || 0) + 1;
-    flashAction(borya, 2, 18);
+    flashAction(borya, 2, SWING_TICKS);
     try { dim.playSound("dig.stone", step, { volume: 0.7, pitch: 1.1 }); } catch {}
     say(borya, "reach_step", { cooldownTicks: 240 });
     steerToward(borya, step, SCRIPT_COMMAND_SPEED);
@@ -1576,7 +1667,6 @@ export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
         if (material && placeBridgeAt(entity, bridgePos, material.id)) {
           lastBridgeTick = tick;
           showHeldItem(entity, material.id);
-          try { entity.setProperty("borya:is_sneaking", true); } catch {}
         }
       }
     } else if (targetPos.y > loc.y + 0.6 && horiz < 2.5 && canJump) {
@@ -1945,7 +2035,7 @@ function stepCraftingOrder(borya, state, order, tick) {
     order.tablePos = spot;
     order.stage = "go";
     order.actionTick = tick;
-    flashAction(borya, 2, 7);
+    flashAction(borya, 2, SWING_TICKS);
     playSwingFeedback(borya, spot, "random.wood_click", 1.0);
     say(borya, "craft_table_place", { cooldownTicks: 180 });
     return;
@@ -1994,7 +2084,7 @@ function stepCraftingOrder(borya, state, order, tick) {
         order.swingTick = tick;
         order.useCount = (order.useCount || 0) + 1;
         showHeldItem(borya, "minecraft:crafting_table");
-        flashAction(borya, 3, SWING_INTERVAL + 1);
+        flashAction(borya, 3, SWING_TICKS);
         playSwingFeedback(borya, order.tablePos, "random.wood_click", 1.0);
       }
       return;
@@ -2028,7 +2118,7 @@ function stepCraftingOrder(borya, state, order, tick) {
     if (tick - order.actionTick < SWING_INTERVAL) return;
     order.actionTick = tick;
     order.breakSwings = (order.breakSwings || 0) + 1;
-    flashAction(borya, 1, SWING_INTERVAL + 1);
+    flashAction(borya, 1, SWING_TICKS);
     playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
     if (order.breakSwings < SWINGS_TO_BREAK) return;
     try {
@@ -2392,77 +2482,12 @@ function stepActiveOrder(borya, state, tick) {
 /**
  * Per-tick smooth movement loop for active orders, bed walking, and follow catch-up.
  */
-// Gaze is deterministic: work target first, owner second, neutral otherwise.
-// No random head motion, and the state is per entity so two Boryas never share it.
-const gazeById = new Map();
-function gazeFor(borya) {
-  let g = gazeById.get(borya.id);
-  if (!g) {
-    g = { yaw: 0, pitch: 0 };
-    gazeById.set(borya.id, g);
-  }
-  return g;
-}
-function lookAngles(from, to) {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const dz = to.z - from.z;
-  return {
-    yaw: (Math.atan2(-dx, dz) * 180) / Math.PI,
-    pitch: (Math.atan2(dy, Math.hypot(dx, dz) || 1) * 180) / Math.PI
-  };
-}
-function workFocusPos(state) {
-  const order = state && state.activeOrder;
-  if (!order) return null;
-  const p = (order.swing && order.swing.pos) || order.tablePos || order.targetPos || order.deliverPos;
-  if (!p) return null;
-  return { x: p.x + 0.5, y: p.y + 0.5, z: p.z + 0.5 };
-}
-export function tickGaze(borya, state, tick) {
-  if (!borya || !borya.isValid) return;
-  const g = gazeFor(borya);
-  let targetYaw = 0;
-  let targetPitch = 0;
-  if (state && !state.fainted && !state.sleeping) {
-    const focus = workFocusPos(state);
-    if (focus) {
-      const a = lookAngles(borya.location, focus);
-      targetYaw = a.yaw;
-      targetPitch = a.pitch;
-    } else if (!state.activeOrder) {
-      // Idle: native look_at_target owns the head, so ease the offset out.
-      targetYaw = 0;
-      targetPitch = 0;
-    }
-  }
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  targetYaw = clamp(targetYaw, -30, 30);
-  targetPitch = clamp(targetPitch, -10, 10);
-  const stepYaw = Math.abs(targetYaw) > Math.abs(g.yaw) ? 4.0 : 3.0;
-  const stepPitch = Math.abs(targetPitch) > Math.abs(g.pitch) ? 2.0 : 1.5;
-  g.yaw = clamp(g.yaw + clamp(targetYaw - g.yaw, -stepYaw, stepYaw), -30, 30);
-  g.pitch = clamp(g.pitch + clamp(targetPitch - g.pitch, -stepPitch, stepPitch), -10, 10);
-  if (Math.abs(g.yaw) < 0.1) g.yaw = 0;
-  if (Math.abs(g.pitch) < 0.1) g.pitch = 0;
-  const ry = Math.round(g.yaw * 10) / 10;
-  const rp = Math.round(g.pitch * 10) / 10;
-  let curY = 0, curP = 0;
-  try {
-    curY = borya.getProperty("borya:look_yaw") || 0;
-    curP = borya.getProperty("borya:look_pitch") || 0;
-  } catch {}
-  try { if (Math.abs(ry - curY) >= 0.1) borya.setProperty("borya:look_yaw", ry); } catch {}
-  try { if (Math.abs(rp - curP) >= 0.1) borya.setProperty("borya:look_pitch", rp); } catch {}
-}
-
 export function tickBoryaMove(tick) {
   const state = getState();
   if (state.leftForever) return;
   const borya = findBoryaEntity(state);
   if (!borya) return;
   processEyeTransition(borya, state, tick);
-  tickGaze(borya, state, tick);
 
   if (state.activeOrder) {
     stepActiveOrder(borya, state, tick);
@@ -2612,7 +2637,7 @@ function startEyeTransition(borya, state, tick, target, idle = false) {
   state.eyeTarget = target;
   state.eyeQueued = -1;
   state.eyeBlinkStart = tick;
-  state.eyeBlinkUntil = tick + 12;
+  state.eyeBlinkUntil = tick + 6;
   state.eyePending = target;
   state.eyePendingSince = tick;
   state.eyeLastChangeTick = tick;
@@ -2634,17 +2659,18 @@ function processEyeTransition(borya, state, tick) {
   if (!state.eyeTransitioning) return;
   const elapsed = tick - state.eyeBlinkStart;
   let frame;
-  if (elapsed <= 1) frame = EYE_BLINK1;
-  else if (elapsed <= 3) frame = EYE_BLINK2;
-  else if (elapsed <= 7) frame = EYE_BLINK3;
-  else if (elapsed <= 9) frame = EYE_BLINK2;
-  else if (elapsed <= 11) frame = EYE_BLINK1;
+  if (elapsed <= 0) frame = EYE_BLINK1;
+  else if (elapsed <= 1) frame = EYE_BLINK2;
+  else if (elapsed <= 3) frame = EYE_BLINK3;
+  else if (elapsed <= 4) frame = EYE_BLINK2;
+  else if (elapsed <= 5) frame = EYE_BLINK1;
   else {
     const final = state.eyeQueued >= 0 ? state.eyeQueued : state.eyeTarget;
     state.eyeTransitioning = false;
     state.eyeQueued = -1;
     state.eye = final;
     state.eyeLastChangeTick = tick;
+    state.eyeNextIdleBlink = Math.max(state.eyeNextIdleBlink || 0, tick + 30);
     writeEye(borya, state, final, true);
     return;
   }
@@ -2736,14 +2762,6 @@ export function evaluateEye(borya, state, tick) {
     } catch { return 1; }
   })();
 
-  let yaw = 0, pitch = 0;
-  try {
-    yaw = borya.getProperty("borya:look_yaw") || 0;
-    pitch = borya.getProperty("borya:look_pitch") || 0;
-  } catch {}
-  if (Math.abs(yaw) >= 10 || Math.abs(pitch) >= 6) state.eyeLookActive = true;
-  else if (Math.abs(yaw) <= 6 && Math.abs(pitch) <= 3) state.eyeLookActive = false;
-
   let candidate = EYE_NORMAL;
   let isEvent = false;
 
@@ -2769,9 +2787,6 @@ export function evaluateEye(borya, state, tick) {
 
     if (sad) {
       candidate = EYE_SAD;
-    } else if (state.eyeLookActive) {
-      if (Math.abs(yaw) / 10 >= Math.abs(pitch) / 6) candidate = yaw > 0 ? EYE_LOOK_LEFT : EYE_LOOK_RIGHT;
-      else candidate = pitch > 0 ? EYE_UP : EYE_DOWN;
     } else if (tick < state.eyeCuriousUntil) {
       candidate = EYE_CURIOUS;
       isEvent = true;
@@ -2786,7 +2801,7 @@ export function evaluateEye(borya, state, tick) {
   const stable = !state.eyeTransitioning && state.eye !== EYE_CLOSED &&
                  (state.eye > EYE_BLINK3 || state.eye === EYE_NORMAL);
   if (stable && candidate === state.eye && tick >= (state.eyeNextIdleBlink || 0)) {
-    state.eyeNextIdleBlink = tick + 80 + Math.floor(Math.random() * 60);
+    state.eyeNextIdleBlink = tick + 50 + Math.floor(Math.random() * 40);
     startEyeTransition(borya, state, tick, state.eye, true);
     return;
   }
@@ -3014,7 +3029,7 @@ function scanUndergroundEnvironment(borya, state, owner, tick) {
 // Phase 2: expressions, stance, glance, AFK awareness and idle chatter
 // ---------------------------------------------------------------------------
 export const EXPRESSION_NORMAL = 0;
-export const EXPRESSION_BLINK = 1;
+export const EXPRESSION_BLINK = 1; // legacy value kept for saved states; nothing schedules it
 export const EXPRESSION_HAPPY = 2;
 export const EXPRESSION_ANGRY = 3;
 export const EXPRESSION_SLEEPY = 4;
@@ -3022,8 +3037,6 @@ export const EXPRESSION_CURIOUS = 5;
 
 const vibeState = {
   expression: EXPRESSION_NORMAL,
-  blinkUntil: 0,
-  nextBlink: 40,
   crouchUntil: 0
 };
 
@@ -3055,7 +3068,8 @@ export function getExpression() {
 export function tickAmbience(borya, state, tick) {
   if (!borya || !borya.isValid) return;
   const owner = getOwnerPlayer(state);
-  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping;
+  const sitting = state.mode === "sit" || isRiding(borya);
+  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping || sitting;
 
   // --- stance -----------------------------------------------------------
   if (!busy && tick >= vibeState.crouchUntil && Math.random() < 0.12) {
@@ -3063,17 +3077,7 @@ export function tickAmbience(borya, state, tick) {
   }
   const crouching = !busy && tick < vibeState.crouchUntil;
   state.crouching = crouching;
-  setPropertySafe(borya, "borya:is_sneaking", crouching);
   try { borya.isSneaking = crouching; } catch {}
-
-  // Head offset: tickGaze writes borya:look_yaw/look_pitch (work target only).
-
-  // --- blinking ---------------------------------------------------------
-  if (tick >= vibeState.nextBlink) {
-    vibeState.blinkUntil = tick + 3;
-    vibeState.nextBlink = tick + 90 + Math.floor(Math.random() * 150);
-  }
-  const blinking = tick < vibeState.blinkUntil;
 
   // --- expression -------------------------------------------------------
   let expr = EXPRESSION_NORMAL;
@@ -3086,9 +3090,8 @@ export function tickAmbience(borya, state, tick) {
     owner.dimension.id === borya.dimension.id &&
     dist(owner.location, borya.location) < 4
   ) expr = EXPRESSION_CURIOUS;
-  else if (blinking) expr = EXPRESSION_BLINK;
 
-  if (expr !== EXPRESSION_BLINK && expressionHold > 0) {
+  if (expressionHold > 0) {
     expressionHold -= 20;
     expr = vibeState.expression;
   }
@@ -3130,24 +3133,6 @@ export function tickAfkWatch(borya, state, owner, tick) {
   }
 }
 
-let nextIdleBlinkTick = 0;
-function pulseIdleBlink(borya, state, tick) {
-  if (tick < nextIdleBlinkTick) return;
-  let cur = 0;
-  try { cur = borya.getProperty('borya:expression') || 0; } catch { return; }
-  if (cur !== 0) { nextIdleBlinkTick = tick + 20; return; }
-  try { borya.setProperty('borya:expression', 1); } catch { return; }
-  nextIdleBlinkTick = tick + 70 + Math.floor(Math.random() * 30); // 3.5-5s
-  system.runTimeout(() => {
-    try {
-      if (borya && borya.isValid && (borya.getProperty('borya:expression') || 0) === 1) {
-        borya.setProperty('borya:expression', 0);
-      }
-    } catch {}
-  }, 3);
-}
-
-
 // Eye-state dialogue hook: rate-limited, only when the eye state is stable.
 const EYE_POOL_NAMES = [
   'eye_normal', 'eye_blink1', 'eye_blink2', 'eye_blink3', 'eye_half_lidded', 'eye_slit',
@@ -3178,7 +3163,8 @@ export function tickBoryaSlow(tick) {
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
   maybeEyeComment(borya, state, tick);
-  pulseIdleBlink(borya, state, tick);
+  reconcileSeat(borya, state);
+  if (tick % 100 === 0) sweepOrphanSeats(state);
 
   state.trustTicks += 20;
   state.borya.playTicks += 20;

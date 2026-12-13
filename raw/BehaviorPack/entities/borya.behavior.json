@@ -24,34 +24,6 @@
           "default": 0,
           "client_sync": true
         },
-        "borya:is_sneaking": {
-          "type": "bool",
-          "default": false,
-          "client_sync": true
-        },
-        "borya:holding": {
-          "type": "bool",
-          "default": false,
-          "client_sync": true
-        },
-        "borya:look_yaw": {
-          "type": "float",
-          "range": [
-            -90.0,
-            90.0
-          ],
-          "default": 0.0,
-          "client_sync": true
-        },
-        "borya:look_pitch": {
-          "type": "float",
-          "range": [
-            -45.0,
-            45.0
-          ],
-          "default": 0.0,
-          "client_sync": true
-        },
         "borya:eye": {
           "type": "int",
           "range": [
@@ -101,17 +73,6 @@
       "borya:pace_jog": {
         "minecraft:movement": {
           "value": 0.31
-        }
-      },
-      "borya:pose_sitting": {
-        "minecraft:variant": {
-          "value": 1
-        },
-        "minecraft:mark_variant": {
-          "value": 0
-        },
-        "minecraft:movement": {
-          "value": 0.0
         }
       },
       "borya:pose_sleeping": {
@@ -278,7 +239,8 @@
           "borya",
           "cat",
           "companion",
-          "mob"
+          "mob",
+          "borya_seat_owner"
         ]
       },
       "minecraft:nameable": {
@@ -443,7 +405,6 @@
       "borya:set_follow": {
         "remove": {
           "component_groups": [
-            "borya:pose_sitting",
             "borya:pose_sleeping",
             "borya:pose_fainted",
             "borya:ai_free",
@@ -469,7 +430,9 @@
         "remove": {
           "component_groups": [
             "borya:ai_follow",
-            "borya:ai_command"
+            "borya:ai_command",
+            "borya:ai_free",
+            "borya:ai_stay"
           ]
         },
         "add": {
@@ -481,7 +444,6 @@
       "borya:set_free": {
         "remove": {
           "component_groups": [
-            "borya:pose_sitting",
             "borya:pose_sleeping",
             "borya:pose_fainted",
             "borya:ai_follow",
@@ -505,7 +467,6 @@
       "borya:set_command": {
         "remove": {
           "component_groups": [
-            "borya:pose_sitting",
             "borya:pose_sleeping",
             "borya:pose_fainted",
             "borya:ai_follow",
@@ -529,7 +490,6 @@
       "borya:set_stay": {
         "remove": {
           "component_groups": [
-            "borya:pose_standing",
             "borya:pose_sleeping",
             "borya:pose_fainted",
             "borya:ai_follow",
@@ -545,7 +505,7 @@
         },
         "add": {
           "component_groups": [
-            "borya:pose_sitting",
+            "borya:pose_standing",
             "borya:ai_stay"
           ]
         }
@@ -554,7 +514,6 @@
         "remove": {
           "component_groups": [
             "borya:pose_standing",
-            "borya:pose_sitting",
             "borya:pose_fainted",
             "borya:ai_follow",
             "borya:ai_manual",
@@ -580,7 +539,6 @@
         "remove": {
           "component_groups": [
             "borya:pose_standing",
-            "borya:pose_sitting",
             "borya:pose_sleeping",
             "borya:ai_follow",
             "borya:ai_manual",

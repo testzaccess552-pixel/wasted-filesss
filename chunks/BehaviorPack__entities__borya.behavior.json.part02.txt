@@ -1,42 +1,4 @@
 # BehaviorPack/entities/borya.behavior.json lines 251-500
-              "max_dist": 14.0
-            }
-          ]
-        }
-      },
-      "borya:combat_disabled": {},
-      "borya:avoid_creeper": {
-        "minecraft:behavior.avoid_mob_type": {
-          "priority": 5,
-          "max_dist": 6.0,
-          "sprint_speed_multiplier": 1.35,
-          "entity_types": [
-            {
-              "filters": {
-                "test": "is_family",
-                "subject": "other",
-                "value": "creeper"
-              },
-              "max_dist": 6.0
-            }
-          ]
-        }
-      }
-    },
-    "components": {
-      "minecraft:type_family": {
-        "family": [
-          "borya",
-          "cat",
-          "companion",
-          "mob"
-        ]
-      },
-      "minecraft:nameable": {
-        "always_show": true,
-        "allow_name_tag_renaming": false
-      },
-      "minecraft:tameable": {
         "probability": 1.0,
         "tame_event": {
           "event": "borya:on_tame",
@@ -194,7 +156,6 @@
       "borya:set_follow": {
         "remove": {
           "component_groups": [
-            "borya:pose_sitting",
             "borya:pose_sleeping",
             "borya:pose_fainted",
             "borya:ai_free",
@@ -220,7 +181,9 @@
         "remove": {
           "component_groups": [
             "borya:ai_follow",
-            "borya:ai_command"
+            "borya:ai_command",
+            "borya:ai_free",
+            "borya:ai_stay"
           ]
         },
         "add": {
@@ -232,7 +195,6 @@
       "borya:set_free": {
         "remove": {
           "component_groups": [
-            "borya:pose_sitting",
             "borya:pose_sleeping",
             "borya:pose_fainted",
             "borya:ai_follow",
@@ -249,3 +211,41 @@
         "add": {
           "component_groups": [
             "borya:pose_standing",
+            "borya:ai_free"
+          ]
+        }
+      },
+      "borya:set_command": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_sleeping",
+            "borya:pose_fainted",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_free",
+            "borya:ai_stay",
+            "borya:speed_tired",
+            "borya:speed_sprint",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_standing",
+            "borya:ai_command",
+            "borya:speed_command"
+          ]
+        }
+      },
+      "borya:set_stay": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_sleeping",
+            "borya:pose_fainted",
+            "borya:ai_follow",
+            "borya:ai_manual",
+            "borya:ai_free",
+            "borya:ai_command",
+            "borya:speed_tired",
+            "borya:speed_sprint",

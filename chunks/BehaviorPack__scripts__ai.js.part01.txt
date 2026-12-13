@@ -152,7 +152,7 @@ function deductToolDurability(borya, state) {
         if (damage >= dur.maxDurability) {
           container.setItem(i, undefined);
           state.gear.mainhand = null;
-          try { borya.setProperty("borya:holding", false); } catch {}
+          
         } else {
           dur.damage = damage;
           container.setItem(i, it);

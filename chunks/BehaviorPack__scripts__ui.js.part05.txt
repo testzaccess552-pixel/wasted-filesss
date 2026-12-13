@@ -1,4 +1,25 @@
-# BehaviorPack/scripts/ui.js lines 1001-1079
+# BehaviorPack/scripts/ui.js lines 1001-1100
+    .button("2. Chop wood", "textures/items/iron_axe")
+    .button("3. Mine ore", "textures/items/iron_pickaxe")
+    .button("4. Find food", "textures/items/beef_cooked")
+    .button("5. Craft tools at a table", "textures/items/crafting_table")
+    .button("Back to Action Wheel");
+
+  const res = await showExclusive(player, form);
+  if (res.canceled) return;
+  if (res.selection === 5) return openActionWheel(player);
+
+  if (!borya || !borya.isValid) {
+    player.sendMessage("\u00A7eBorya isn't loaded nearby. Use [B] Emergency Wake / Unstuck if lost!");
+    return;
+  }
+
+  if (!state.trustReady) {
+    const line = EARLY_TRUST_REFUSALS[Math.floor(Math.random() * EARLY_TRUST_REFUSALS.length)];
+    sayText(borya, line);
+    return;
+  }
+  if (isAngry(state, tick)) {
     say(borya, "angry_refuse", { mad: true });
     return;
   }

@@ -1,4 +1,94 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+      cooldownKey: "trust_ready"
+    });
+  }
+
+  if (!state.borya.fightUnlocked && (pts >= 1800 || tActs >= 8)) {
+    state.borya.fightUnlocked = true;
+    state.borya.points += 1;
+    playBoryaSound(borya, "borya.skills.riser");
+    sayText(borya, "Borya unlocked Combat! Open [K] Skills -> Fight to teach him swords and armor.", {
+      cooldownKey: "unlock_fight",
+      silent: true
+    });
+    syncBoryaBehavior(borya, state);
+  }
+
+  if (!state.borya.gatheringUnlocked && (pts >= 3600 || tActs >= 14)) {
+    state.borya.gatheringUnlocked = true;
+    state.borya.points += 1;
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, "Borya unlocked Gathering! He can now craft basic tools and iron gear on his own.", {
+      cooldownKey: "unlock_gathering",
+      silent: true
+    });
+  }
+
+  const expectedTools =
+    pts >= 18000 ? 5 :
+    pts >= 10800 ? 4 :
+    pts >= 5400 ? 3 :
+    pts >= 2400 ? 2 : 1;
+
+  if (expectedTools > state.borya.toolsTier) {
+    state.borya.toolsTier = expectedTools;
+    state.borya.points += 1;
+    const names = ["", "Wooden", "Stone & Gold", "Iron", "Diamond", "Netherite"];
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, `Borya's Tools milestone advanced to ${names[expectedTools]}!`, {
+      cooldownKey: "tools_tier_" + expectedTools,
+      silent: true
+    });
+  }
+}
+
+export function handleBoryaDroppedItems(borya, state, tick) {
+  if (!borya || !borya.isValid || state.fainted || state.sleeping) return;
+  let items = [];
+  try {
+    items = borya.dimension.getEntities({
+      type: "minecraft:item",
+      location: borya.location,
+      maxDistance: 3.0
+    });
+  } catch {
+    return;
+  }
+
+  const owner = getOwnerPlayer(state);
+  for (const ent of items) {
+    if (!ent.isValid) continue;
+    if (ent.hasTag("borya_rejected") || ent.hasTag("borya_gift_drop")) continue;
+    let stack;
+    try {
+      const itemComp = ent.getComponent(EntityComponentTypes.Item);
+      stack = itemComp?.itemStack;
+    } catch {}
+    if (!stack) continue;
+
+    if (stack.typeId === BOOK_ITEM_ID) {
+      try { ent.remove(); } catch {}
+      continue;
+    }
+
+    const res = addItemToBorya(borya, state, stack);
+    if (!res.accepted) {
+      if (res.bagFull) {
+        say(borya, "gift_full", { cooldownTicks: 120 });
+        ent.addTag("borya_rejected");
+        continue;
+      }
+      ent.addTag("borya_rejected");
+      if (owner && owner.isValid && owner.dimension.id === borya.dimension.id) {
+        const dx = owner.location.x - ent.location.x;
+        const dz = owner.location.z - ent.location.z;
+        const d = Math.max(0.5, Math.sqrt(dx * dx + dz * dz));
+        try {
+          applyKnockback(ent, dx, dz, 0.35, 0.25);
+        } catch {}
+      }
+      if (res.perm?.reasonKey) {
+        say(borya, res.perm.reasonKey, {
           tag: res.perm.tag,
           vars: res.perm.vars,
           mad: false,
@@ -159,93 +249,3 @@ function putCraftingTableBack(borya, state) {
 function cancelCraftingOrder(borya, state, order) {
   if (!order?.tablePos) return;
   try {
-    const table = borya.dimension.getBlock(order.tablePos);
-    if (table && table.typeId === "minecraft:crafting_table") {
-      borya.dimension.setBlockType(order.tablePos, "minecraft:air");
-      try { borya.dimension.playSound("dig.wood", order.tablePos, { volume: 0.7, pitch: 1.0 }); } catch {}
-      putCraftingTableBack(borya, state);
-    }
-  } catch {}
-}
-
-function stepCraftingOrder(borya, state, order, tick) {
-  const dim = borya.dimension;
-  state.task = "craft_item";
-
-  if (tick - order.startedTick > 600) {
-    cancelCraftingOrder(borya, state, order);
-    say(borya, "craft_table_fail", { cooldownTicks: 300 });
-    finishOrder(borya, state, "idle");
-    return;
-  }
-
-  if (order.stage === "place") {
-    const spot = findCraftTableSpot(borya);
-    if (!spot) {
-      say(borya, "craft_no_room", { cooldownTicks: 300 });
-      finishOrder(borya, state, "idle");
-      return;
-    }
-    showHeldItem(borya, "minecraft:crafting_table");
-    if (!placeBlockFromBag(borya, state, spot, "minecraft:crafting_table", true)) {
-      sayText(borya, "Placement failed: " + lastPlacementReason, { cooldownKey: "craft_place_fail" });
-      say(borya, "craft_table_fail", { cooldownTicks: 300 });
-      finishOrder(borya, state, "idle");
-      return;
-    }
-    order.tablePos = spot;
-    order.stage = "go";
-    order.actionTick = tick;
-    flashAction(borya, 2, 7);
-    playSwingFeedback(borya, spot, "random.wood_click", 1.0);
-    say(borya, "craft_table_place", { cooldownTicks: 180 });
-    return;
-  }
-
-  if (!order.tablePos) {
-    finishOrder(borya, state, "idle");
-    return;
-  }
-
-  let table = null;
-  try { table = dim.getBlock(order.tablePos); } catch {}
-  if (!table || table.typeId !== "minecraft:crafting_table") {
-    say(borya, "craft_table_fail", { cooldownTicks: 300 });
-    finishOrder(borya, state, "idle");
-    return;
-  }
-
-  const tableCenter = {
-    x: order.tablePos.x + 0.5,
-    y: order.tablePos.y + 1,
-    z: order.tablePos.z + 0.5
-  };
-
-  if (order.stage === "go") {
-    // Walk to the table using the A* service when the way is blocked.
-    if (dist(borya.location, tableCenter) > 1.8) {
-      const waypoint = pathStepToward(borya, state, order.tablePos, tick, SCRIPT_COMMAND_SPEED);
-      if (!waypoint) {
-        trackStuck(borya, state, tick, tableCenter);
-        steerToward(borya, tableCenter, SCRIPT_COMMAND_SPEED);
-      }
-      return;
-    }
-    order.stage = "use";
-    order.actionTick = tick;
-    order.useCount = 0;
-    return;
-  }
-
-  if (order.stage === "use") {
-    // A real crafting session takes time: 40-60 ticks of hand work.
-    const useTicks = 50;
-    if (tick - order.actionTick < useTicks) {
-      if (tick - (order.swingTick ?? order.actionTick) >= SWING_INTERVAL) {
-        order.swingTick = tick;
-        order.useCount = (order.useCount || 0) + 1;
-        showHeldItem(borya, "minecraft:crafting_table");
-        flashAction(borya, 3, SWING_INTERVAL + 1);
-        playSwingFeedback(borya, order.tablePos, "random.wood_click", 1.0);
-      }
-      return;

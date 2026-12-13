@@ -72,6 +72,7 @@ export function createDefaultState() {
   return {
     version: 1,
     entityId: null,
+    seatEntityId: null,
     ownerId: null,
     ownerName: null,
     spawnedOnce: false,
@@ -84,7 +85,7 @@ export function createDefaultState() {
     trustReady: false,
 
     // Mode & current task
-    mode: "follow", // "follow" | "free" | "stay"
+    mode: "follow", // "follow" | "free" | "sit"
     task: "watching",
     lastKnownPos: null,
     lastKnownDim: "minecraft:overworld",

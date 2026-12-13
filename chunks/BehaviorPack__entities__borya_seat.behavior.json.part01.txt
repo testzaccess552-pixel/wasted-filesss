@@ -1,0 +1,57 @@
+# BehaviorPack/entities/borya_seat.behavior.json lines 1-56
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "borya:seat",
+      "is_spawnable": false,
+      "is_summonable": true
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "borya_seat"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.1,
+        "height": 0.1
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "all",
+            "deals_damage": false
+          }
+        ]
+      },
+      "minecraft:rideable": {
+        "seat_count": 1,
+        "family_types": [
+          "borya"
+        ],
+        "seats": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "pull_in_entities": false,
+        "dismount_mode": "default",
+        "crouching_skip_interact": true
+      },
+      "minecraft:persistent": {}
+    }
+  }
+}

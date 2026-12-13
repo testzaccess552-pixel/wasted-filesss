@@ -25,34 +25,6 @@
           "default": 0,
           "client_sync": true
         },
-        "borya:is_sneaking": {
-          "type": "bool",
-          "default": false,
-          "client_sync": true
-        },
-        "borya:holding": {
-          "type": "bool",
-          "default": false,
-          "client_sync": true
-        },
-        "borya:look_yaw": {
-          "type": "float",
-          "range": [
-            -90.0,
-            90.0
-          ],
-          "default": 0.0,
-          "client_sync": true
-        },
-        "borya:look_pitch": {
-          "type": "float",
-          "range": [
-            -45.0,
-            45.0
-          ],
-          "default": 0.0,
-          "client_sync": true
-        },
         "borya:eye": {
           "type": "int",
           "range": [
@@ -102,17 +74,6 @@
       "borya:pace_jog": {
         "minecraft:movement": {
           "value": 0.31
-        }
-      },
-      "borya:pose_sitting": {
-        "minecraft:variant": {
-          "value": 1
-        },
-        "minecraft:mark_variant": {
-          "value": 0
-        },
-        "minecraft:movement": {
-          "value": 0.0
         }
       },
       "borya:pose_sleeping": {
@@ -249,3 +210,42 @@
                   }
                 ]
               },
+              "max_dist": 14.0
+            }
+          ]
+        }
+      },
+      "borya:combat_disabled": {},
+      "borya:avoid_creeper": {
+        "minecraft:behavior.avoid_mob_type": {
+          "priority": 5,
+          "max_dist": 6.0,
+          "sprint_speed_multiplier": 1.35,
+          "entity_types": [
+            {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "creeper"
+              },
+              "max_dist": 6.0
+            }
+          ]
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "borya",
+          "cat",
+          "companion",
+          "mob",
+          "borya_seat_owner"
+        ]
+      },
+      "minecraft:nameable": {
+        "always_show": true,
+        "allow_name_tag_renaming": false
+      },
+      "minecraft:tameable": {

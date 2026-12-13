@@ -1,4 +1,25 @@
 # BehaviorPack/scripts/ui.js lines 751-1000
+      player.sendMessage(`\u00A7aGave ${formatItemName(chosen.item.typeId)} to Borya!`);
+    }
+  }
+  return openInventoryTransfer(player);
+}
+
+export async function openSkillsMenu(player) {
+  const state = getState();
+  const form = new ActionFormData()
+    .title("[K] Borya's Skills")
+    .body(
+      `\u00A7lBorya Milestones:\u00A7r Tools Tier ${state.borya.toolsTier}/5\n` +
+      `\u00A7lFight:\u00A7r Lvl ${state.fight.level} (${state.fight.points} pts available)\n` +
+      `\u00A7lMine:\u00A7r Lvl ${state.mine.level} (${state.mine.points} pts available)`
+    )
+    .button(`Borya Branch\n(Core Milestones)`, "textures/items/companion_book")
+    .button(`Fight Branch (${state.fight.points} pts)\nSwords, Armor, Bow, Tactics`, "textures/items/diamond_sword")
+    .button(`Mine Branch (${state.mine.points} pts)\nPickaxes, Fortune, Solo Mining`, "textures/items/diamond_pickaxe")
+    .button("\u00A78Animal Husbandry (Locked)\nUnlocks in a future update", "textures/items/wheat")
+    .button("\u00A78Gardening (Locked)\nUnlocks in a future update", "textures/items/iron_hoe")
+    .button("\u00A78Friendship (Locked)\nUnlocks in a future update", "textures/items/apple_golden");
 
   const res = await showExclusive(player, form);
   if (res.canceled) return;
@@ -228,24 +249,3 @@ export async function openActionMenu(player, borya, state) {
     .title("Actions")
     .body("Pick one of five actions. Borya carries it out immediately.")
     .button("1. Come back to me", "textures/items/ender_pearl")
-    .button("2. Chop wood", "textures/items/iron_axe")
-    .button("3. Mine ore", "textures/items/iron_pickaxe")
-    .button("4. Find food", "textures/items/beef_cooked")
-    .button("5. Craft tools at a table", "textures/items/crafting_table")
-    .button("Back to Action Wheel");
-
-  const res = await showExclusive(player, form);
-  if (res.canceled) return;
-  if (res.selection === 5) return openActionWheel(player);
-
-  if (!borya || !borya.isValid) {
-    player.sendMessage("\u00A7eBorya isn't loaded nearby. Use [B] Emergency Wake / Unstuck if lost!");
-    return;
-  }
-
-  if (!state.trustReady) {
-    const line = EARLY_TRUST_REFUSALS[Math.floor(Math.random() * EARLY_TRUST_REFUSALS.length)];
-    sayText(borya, line);
-    return;
-  }
-  if (isAngry(state, tick)) {

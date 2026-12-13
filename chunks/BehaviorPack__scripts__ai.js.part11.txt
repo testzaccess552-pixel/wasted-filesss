@@ -1,4 +1,29 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+      const bedTarget = { x: state.bedPos.x + 0.5, y: state.bedPos.y, z: state.bedPos.z + 0.5 };
+      trackStuck(borya, state, tick, bedTarget);
+      steerToward(borya, bedTarget, SCRIPT_WALK_SPEED);
+    }
+    return;
+  }
+
+  // In Follow mode: drive at the player's real walk/sprint speed so Borya never
+  // falls behind, while native pathfinding still handles tight spaces up close.
+  if (state.mode === "follow" && !state.fainted && !state.sleeping && !state.tired && !isAngry(state, tick)) {
+    const owner = getOwnerPlayer(state);
+    if (!owner || !owner.isValid || owner.dimension.id !== borya.dimension.id) return;
+    if (owner.location.y < 52 && !state.borya.mineUnlocked) return;
+
+    const dOwner = dist(borya.location, owner.location);
+    if (dOwner <= 2.2) return;
+
+    let ownerVel = { x: 0, y: 0, z: 0 };
+    try { ownerVel = owner.getVelocity(); } catch {}
+    const ownerSpeed = Math.sqrt(ownerVel.x * ownerVel.x + ownerVel.z * ownerVel.z);
+    const wantSprint = Boolean(owner.isSprinting) || ownerSpeed > 0.24 || dOwner > 8.0;
+
+    if (wantSprint !== lastSprintFlag) {
+      lastSprintFlag = wantSprint;
+      try {
         borya.triggerEvent(wantSprint ? "borya:set_sprint" : "borya:clear_sprint");
       } catch {}
     }
@@ -113,7 +138,7 @@ function startEyeTransition(borya, state, tick, target, idle = false) {
   state.eyeTarget = target;
   state.eyeQueued = -1;
   state.eyeBlinkStart = tick;
-  state.eyeBlinkUntil = tick + 12;
+  state.eyeBlinkUntil = tick + 6;
   state.eyePending = target;
   state.eyePendingSince = tick;
   state.eyeLastChangeTick = tick;
@@ -135,17 +160,18 @@ function processEyeTransition(borya, state, tick) {
   if (!state.eyeTransitioning) return;
   const elapsed = tick - state.eyeBlinkStart;
   let frame;
-  if (elapsed <= 1) frame = EYE_BLINK1;
-  else if (elapsed <= 3) frame = EYE_BLINK2;
-  else if (elapsed <= 7) frame = EYE_BLINK3;
-  else if (elapsed <= 9) frame = EYE_BLINK2;
-  else if (elapsed <= 11) frame = EYE_BLINK1;
+  if (elapsed <= 0) frame = EYE_BLINK1;
+  else if (elapsed <= 1) frame = EYE_BLINK2;
+  else if (elapsed <= 3) frame = EYE_BLINK3;
+  else if (elapsed <= 4) frame = EYE_BLINK2;
+  else if (elapsed <= 5) frame = EYE_BLINK1;
   else {
     const final = state.eyeQueued >= 0 ? state.eyeQueued : state.eyeTarget;
     state.eyeTransitioning = false;
     state.eyeQueued = -1;
     state.eye = final;
     state.eyeLastChangeTick = tick;
+    state.eyeNextIdleBlink = Math.max(state.eyeNextIdleBlink || 0, tick + 30);
     writeEye(borya, state, final, true);
     return;
   }
@@ -223,29 +249,3 @@ function scanFrontHostile(borya, radius) {
   } catch {
     return null;
   }
-}
-
-export function evaluateEye(borya, state, tick) {
-  if (!borya || !borya.isValid) return;
-
-  const owner = getOwnerPlayer(state);
-  if (owner && owner.isValid) state.lastOwnerSeenTick = tick;
-  const health = (() => {
-    try {
-      const h = borya.getComponent(EntityComponentTypes.Health);
-      return h ? (h.currentValue / h.effectiveMax) : 1;
-    } catch { return 1; }
-  })();
-
-  let yaw = 0, pitch = 0;
-  try {
-    yaw = borya.getProperty("borya:look_yaw") || 0;
-    pitch = borya.getProperty("borya:look_pitch") || 0;
-  } catch {}
-  if (Math.abs(yaw) >= 10 || Math.abs(pitch) >= 6) state.eyeLookActive = true;
-  else if (Math.abs(yaw) <= 6 && Math.abs(pitch) <= 3) state.eyeLookActive = false;
-
-  let candidate = EYE_NORMAL;
-  let isEvent = false;
-
-  if (state.sleeping || state.fainted) {

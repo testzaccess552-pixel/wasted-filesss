@@ -27,6 +27,9 @@
   form.button(isFollowing ? "Stop following me" : "Follow me", "textures/items/lead");
   actions.push("toggle_follow");
 
+  form.button(state.mode === "sit" ? "Stand up / Follow me" : "Sit / Stay here", "textures/items/bed_red");
+  actions.push("toggle_stay");
+
   form.button("Go home", "textures/items/door_wood");
   actions.push("go_home");
 
@@ -156,6 +159,24 @@
     return;
   }
 
+  if (choice === "toggle_stay") {
+    if (state.mode === "sit") {
+      state.mode = "follow";
+      state.task = "follow";
+      syncBoryaBehavior(borya, state);
+      saveState();
+      say(borya, "follow_me", { cooldownTicks: 200 });
+    } else {
+      state.mode = "sit";
+      state.activeOrder = null;
+      state.task = "idle";
+      syncBoryaBehavior(borya, state);
+      saveState();
+      say(borya, "sit_down", { cooldownTicks: 200 });
+    }
+    return;
+  }
+
   if (choice === "recall") {
     state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: tick };
     state.task = "recall";
@@ -228,24 +249,3 @@
       }
       return;
     }
-
-    if (item.amount <= 1) container.setItem(slot, undefined);
-    else {
-      item.amount -= 1;
-      container.setItem(slot, item);
-    }
-    if (resAdd.equipped) {
-      say(borya, "fight_gear_got", { cooldownTicks: 10 });
-    } else {
-      const reaction = giftReaction(item.typeId);
-      try { noteEyeGift(state, item.typeId); } catch {}
-      say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 10 });
-    }
-    return;
-  }
-
-  if (choice === "ask_submenu") {
-    return openAskSubmenu(player, borya, state);
-  }
-}
-

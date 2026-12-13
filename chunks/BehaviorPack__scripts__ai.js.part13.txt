@@ -1,4 +1,19 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+            where: "nearby",
+            pickaxe: TIER_PICKAXE_NAMES[info.tier] || "better pickaxe"
+          },
+          cooldownTicks: 300
+        });
+      } else {
+        say(borya, "mine_ore_seen", {
+          vars: { ore: info.name, where: "right here" },
+          cooldownTicks: 320
+        });
+      }
+    }
+  }
+
+  if (!state.borya.mineUnlocked && owner && dist(loc, owner.location) < 10 && !state.pendingQuestion && state.trustReady) {
     state.pendingQuestion = {
       id: "mine_invite",
       prompt: "Borya wants to learn to mine ore with you!",
@@ -15,7 +30,7 @@
 // Phase 2: expressions, stance, glance, AFK awareness and idle chatter
 // ---------------------------------------------------------------------------
 export const EXPRESSION_NORMAL = 0;
-export const EXPRESSION_BLINK = 1;
+export const EXPRESSION_BLINK = 1; // legacy value kept for saved states; nothing schedules it
 export const EXPRESSION_HAPPY = 2;
 export const EXPRESSION_ANGRY = 3;
 export const EXPRESSION_SLEEPY = 4;
@@ -23,8 +38,6 @@ export const EXPRESSION_CURIOUS = 5;
 
 const vibeState = {
   expression: EXPRESSION_NORMAL,
-  blinkUntil: 0,
-  nextBlink: 40,
   crouchUntil: 0
 };
 
@@ -56,7 +69,8 @@ export function getExpression() {
 export function tickAmbience(borya, state, tick) {
   if (!borya || !borya.isValid) return;
   const owner = getOwnerPlayer(state);
-  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping;
+  const sitting = state.mode === "sit" || isRiding(borya);
+  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping || sitting;
 
   // --- stance -----------------------------------------------------------
   if (!busy && tick >= vibeState.crouchUntil && Math.random() < 0.12) {
@@ -64,17 +78,7 @@ export function tickAmbience(borya, state, tick) {
   }
   const crouching = !busy && tick < vibeState.crouchUntil;
   state.crouching = crouching;
-  setPropertySafe(borya, "borya:is_sneaking", crouching);
   try { borya.isSneaking = crouching; } catch {}
-
-  // Head offset: tickGaze writes borya:look_yaw/look_pitch (work target only).
-
-  // --- blinking ---------------------------------------------------------
-  if (tick >= vibeState.nextBlink) {
-    vibeState.blinkUntil = tick + 3;
-    vibeState.nextBlink = tick + 90 + Math.floor(Math.random() * 150);
-  }
-  const blinking = tick < vibeState.blinkUntil;
 
   // --- expression -------------------------------------------------------
   let expr = EXPRESSION_NORMAL;
@@ -87,9 +91,8 @@ export function tickAmbience(borya, state, tick) {
     owner.dimension.id === borya.dimension.id &&
     dist(owner.location, borya.location) < 4
   ) expr = EXPRESSION_CURIOUS;
-  else if (blinking) expr = EXPRESSION_BLINK;
 
-  if (expr !== EXPRESSION_BLINK && expressionHold > 0) {
+  if (expressionHold > 0) {
     expressionHold -= 20;
     expr = vibeState.expression;
   }
@@ -131,24 +134,6 @@ export function tickAfkWatch(borya, state, owner, tick) {
   }
 }
 
-let nextIdleBlinkTick = 0;
-function pulseIdleBlink(borya, state, tick) {
-  if (tick < nextIdleBlinkTick) return;
-  let cur = 0;
-  try { cur = borya.getProperty('borya:expression') || 0; } catch { return; }
-  if (cur !== 0) { nextIdleBlinkTick = tick + 20; return; }
-  try { borya.setProperty('borya:expression', 1); } catch { return; }
-  nextIdleBlinkTick = tick + 70 + Math.floor(Math.random() * 30); // 3.5-5s
-  system.runTimeout(() => {
-    try {
-      if (borya && borya.isValid && (borya.getProperty('borya:expression') || 0) === 1) {
-        borya.setProperty('borya:expression', 0);
-      }
-    } catch {}
-  }, 3);
-}
-
-
 // Eye-state dialogue hook: rate-limited, only when the eye state is stable.
 const EYE_POOL_NAMES = [
   'eye_normal', 'eye_blink1', 'eye_blink2', 'eye_blink3', 'eye_half_lidded', 'eye_slit',
@@ -179,7 +164,8 @@ export function tickBoryaSlow(tick) {
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
   maybeEyeComment(borya, state, tick);
-  pulseIdleBlink(borya, state, tick);
+  reconcileSeat(borya, state);
+  if (tick % 100 === 0) sweepOrphanSeats(state);
 
   state.trustTicks += 20;
   state.borya.playTicks += 20;
@@ -249,3 +235,17 @@ export function tickBoryaSlow(tick) {
   if (!state.fainted && !state.sleeping && !state.activeOrder) {
     if ((isNight || state.tired) && state.bedPos && borya.dimension.id === state.bedDim) {
       if (dist(borya.location, state.bedPos) <= 22 && !isAngry(state, tick)) {
+        state.sleeping = true;
+        state.task = "sleep";
+        syncBoryaBehavior(borya, state);
+        say(borya, "goodnight", { cooldownTicks: 600 });
+      }
+    } else if (isNight && !state.bedPos && state.trustReady) {
+      say(borya, "ask_bed_wanted", { cooldownTicks: 1200 });
+    }
+  }
+
+  if (!state.fainted && !state.sleeping && isRaining(borya.dimension)) {
+    say(borya, "rain_start", { cooldownTicks: 600 });
+  }
+

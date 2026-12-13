@@ -1,4 +1,109 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+  "minecraft:lava", "minecraft:flowing_lava"
+]);
+const badPlacementTypes = new Set();
+const actionTokens = new Map();
+
+function getBlockSafe(dim, pos) {
+  try { return dim.getBlock(pos); } catch { return undefined; }
+}
+
+function isReplaceableBlock(block) {
+  return Boolean(block) && !block.isSolid && !UNPLACEABLE_TARGETS.has(block.typeId);
+}
+
+function findPlaceableStack(borya, forTypeId = null) {
+  const container = getBoryaContainer(borya);
+  if (!container) return null;
+  const seen = new Set();
+  const candidates = [];
+
+  for (let i = 0; i < container.size; i++) {
+    const it = container.getItem(i);
+    if (!it) continue;
+    const id = it.typeId;
+    if (id === BOOK_ITEM_ID || seen.has(id)) continue;
+    if (forTypeId ? id !== forTypeId : id === "minecraft:crafting_table") continue;
+    if (!forTypeId && badPlacementTypes.has(id)) continue;
+    try {
+      if (!BlockPermutation.resolve(id)) continue;
+    } catch {
+      continue;
+    }
+    seen.add(id);
+    if (forTypeId) return { id };
+    let priority = 3;
+    if (BUILDING_BLOCKS.has(id) || PILLAR_FALLBACK.includes(id)) priority = 1;
+    else if (LOG_ITEMS.has(id)) priority = 2;
+    candidates.push({ id, priority });
+  }
+
+  candidates.sort((a, b) => a.priority - b.priority);
+  return candidates[0] || null;
+}
+
+/**
+ * True when the block cell would intersect Borya's own body.
+ * Borya's collision box is 0.6 x 1.75, matching entities/borya.behavior.json.
+ */
+function blocksBorya(borya, pos) {
+  try {
+    const loc = borya.location;
+    const half = 0.3;
+    const minX = loc.x - half;
+    const maxX = loc.x + half;
+    const minY = loc.y;
+    const maxY = loc.y + 1.75;
+    const minZ = loc.z - half;
+    const maxZ = loc.z + half;
+    const bx = pos.x;
+    const by = pos.y;
+    const bz = pos.z;
+    return (
+      maxX > bx && minX < bx + 1 &&
+      maxY > by && minY < by + 1 &&
+      maxZ > bz && minZ < bz + 1
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Task 3: reason code of the last placement attempt (for in-game debugging).
+export let lastPlacementReason = "none";
+const PLACEMENT_DEBUG = false;
+const placementLogged = new Set();
+function placementFail(code, typeId) {
+  lastPlacementReason = code;
+  if (PLACEMENT_DEBUG) {
+    const key = code + "|" + typeId;
+    if (!placementLogged.has(key)) {
+      placementLogged.add(key);
+      try { console.warn("[Borya placement] " + code + " for " + typeId); } catch {}
+    }
+  }
+  return false;
+}
+
+function boryaCardinal(borya) {
+  try {
+    const v = borya.getViewDirection();
+    if (Math.abs(v.x) > Math.abs(v.z)) return v.x > 0 ? "east" : "west";
+    return v.z > 0 ? "south" : "north";
+  } catch {
+    return "north";
+  }
+}
+
+/**
+ * Task 3: the single placement pipeline.
+ * Floors coordinates, enforces 3.8 reach and an AABB self-overlap test,
+ * validates replaceable + support, resolves directional permutations with a
+ * cardinal -> facing_direction -> bare fallback, verifies the result, and
+ * consumes from Borya's real storage through one shared consume function.
+ */
+export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true, requireSupport = true) {
+  if (!borya || !borya.isValid || !typeId) return placementFail("no-borya", typeId);
   const dim = borya.dimension;
   const bx = Math.floor(pos.x);
   const by = Math.floor(pos.y);
@@ -62,7 +167,7 @@
   // Simulated-player placement: look, hold, swing.
   try { borya.lookAt(center); } catch {}
   showHeldItem(borya, typeId);
-  flashAction(borya, 2, SWING_INTERVAL + 1);
+  flashAction(borya, 2, SWING_TICKS);
 
   let placed = false;
   try {
@@ -112,7 +217,8 @@ function setActionProperty(borya, value) {
   try { borya.setProperty("borya:action", value); } catch {}
 }
 
-function flashAction(borya, value, ticks = 18) {
+const SWING_TICKS = 6;
+function flashAction(borya, value, ticks = SWING_TICKS) {
   const token = (actionTokens.get(borya.id) || 0) + 1;
   actionTokens.set(borya.id, token);
   setActionProperty(borya, value);
@@ -122,19 +228,6 @@ function flashAction(borya, value, ticks = 18) {
       if (borya && borya.isValid) setActionProperty(borya, 0);
     } catch {}
   }, ticks);
-}
-
-/**
- * Part 2 #1: fire the short player-like swing directly instead of waiting on
- * variable.attack_time, which never fires for custom mobs (no click input).
- */
-export function triggerActionSwing(borya) {
-  if (!borya || !borya.isValid) return;
-  try {
-    if (typeof borya.playAnimation === "function") {
-      borya.playAnimation("animation.borya.action_swing");
-    }
-  } catch {}
 }
 
 function showHeldItem(borya, itemId) {
@@ -147,8 +240,6 @@ function showHeldItem(borya, itemId) {
   if (!equipped) {
     try { borya.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId} 1`); } catch {}
   }
-  // Client-side holding pose.
-  try { borya.setProperty("borya:holding", true); } catch {}
 }
 
 /**
@@ -158,94 +249,3 @@ function showHeldItem(borya, itemId) {
 function tryBuildReachStep(borya, state, targetPos, tick) {
   if (state.fainted || state.sleeping) return false;
   if (tick - stuckTracker.lastPillarTick < 12) return false;
-
-  const loc = borya.location;
-  const dim = borya.dimension;
-  const bx = Math.floor(loc.x);
-  const by = Math.floor(loc.y + 0.05);
-  const bz = Math.floor(loc.z);
-  if (targetPos.y < by - 0.5) return false;
-
-  const dx = targetPos.x - loc.x;
-  const dz = targetPos.z - loc.z;
-  const len = Math.sqrt(dx * dx + dz * dz) || 1;
-  const dirs = [];
-  if (len > 0.3) {
-    dirs.push([Math.round(dx / len), 0], [0, Math.round(dz / len)]);
-  }
-  dirs.push([1, 0], [-1, 0], [0, 1], [0, -1]);
-
-  for (const [sx, sz] of dirs) {
-    if (sx === 0 && sz === 0) continue;
-    const cx = bx + sx;
-    const cz = bz + sz;
-    if (cx === bx && cz === bz) continue;
-
-    const lower = getBlockSafe(dim, { x: cx, y: by, z: cz });
-    const upper = getBlockSafe(dim, { x: cx, y: by + 1, z: cz });
-    const support = getBlockSafe(dim, { x: cx, y: by - 1, z: cz });
-    if (!isReplaceableBlock(lower) || !isReplaceableBlock(upper)) continue;
-    if (!support || !support.isSolid) continue;
-
-    const material = findPlaceableStack(borya);
-    if (!material) return false;
-
-    showHeldItem(borya, material.id);
-    if (!placeBlockFromBag(borya, state, { x: cx, y: by, z: cz }, material.id, true)) continue;
-
-    const step = { x: cx + 0.5, y: by + 1, z: cz + 0.5 };
-    stuckTracker.lastPillarTick = tick;
-    if (state.activeOrder) state.activeOrder.pillarUses = (state.activeOrder.pillarUses || 0) + 1;
-    flashAction(borya, 2, 18);
-    try { dim.playSound("dig.stone", step, { volume: 0.7, pitch: 1.1 }); } catch {}
-    say(borya, "reach_step", { cooldownTicks: 240 });
-    steerToward(borya, step, SCRIPT_COMMAND_SPEED);
-    return true;
-  }
-  return false;
-}
-
-// ---------------------------------------------------------------------------
-// Phase 2: Baritone-inspired navigation service (A* + hazard penalties)
-// ---------------------------------------------------------------------------
-const pathState = {
-  targetKey: null,
-  path: null,
-  index: 0,
-  finder: null
-};
-
-function clearPath() {
-  pathState.targetKey = null;
-  pathState.path = null;
-  pathState.index = 0;
-  pathState.finder = null;
-}
-
-/**
- * Part 2 #5: evaluate the A* search inside system.runJob so it is capped at
- * 50-80 node expansions per tick instead of stalling the 50 ms server tick.
- * Falls back to a synchronous budgeted step when runJob is unavailable.
- */
-function stepFinderInJob(finder, budget = 64, maxExpansions = 320) {
-  let expansions = 0;
-  const job = function* () {
-    while (expansions < maxExpansions && !finder.exhausted) {
-      const path = finder.step(budget);
-      expansions += budget;
-      if (path) return path;
-      yield;
-    }
-    return null;
-  };
-  try {
-    if (typeof system.runJob === "function") {
-      system.runJob(job());
-      return null;
-    }
-  } catch {}
-  let path = null;
-  let guard = 0;
-  while (!path && guard < 5 && !finder.exhausted) {
-    path = finder.step(budget);
-    guard += 1;
