@@ -4,11 +4,11 @@
   "header": {
     "name": "BoryaEN BP",
     "description": "Borya Russian mod , Imported into english and modified into bedrock (v1.0.7 upgrade)",
-    "uuid": "f3f96512-0b5a-45cb-9971-4e7831bf5364",
+    "uuid": "5d8e366c-2b73-442e-8e85-d66e114c34d0",
     "version": [
       1,
       0,
-      30
+      31
     ],
     "min_engine_version": [
       1,
@@ -20,22 +20,22 @@
     {
       "description": "BoryaEN Data",
       "type": "data",
-      "uuid": "242b02df-36ad-4bad-8f2e-f72197babc5e",
+      "uuid": "1a912535-f865-401c-95a0-715931e3c9f0",
       "version": [
         1,
         0,
-        30
+        31
       ]
     },
     {
       "description": "BoryaEN Script Engine",
       "type": "script",
       "language": "javascript",
-      "uuid": "29e8b099-0d03-47ac-8da3-2947069842af",
+      "uuid": "904f308c-a700-4cc1-9151-72177cdd270e",
       "version": [
         1,
         0,
-        30
+        31
       ],
       "entry": "scripts/main.js"
     }

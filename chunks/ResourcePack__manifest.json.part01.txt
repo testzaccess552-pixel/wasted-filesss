@@ -4,11 +4,11 @@
   "header": {
     "name": "BoryaEN RP",
     "description": "Borya Russian mod , Imported into english and modified into bedrock (v1.0.7 upgrade)",
-    "uuid": "1c4e9c00-edac-41b7-aa0a-1571603cb927",
+    "uuid": "09545f2f-108f-4977-bbee-b8374957259a",
     "version": [
       1,
       0,
-      30
+      31
     ],
     "min_engine_version": [
       1,
@@ -20,11 +20,11 @@
     {
       "description": "BoryaEN Resources",
       "type": "resources",
-      "uuid": "dfb4e050-fec5-4d5b-b71c-48a92f20b1e8",
+      "uuid": "59719fb3-b4f4-4472-9661-3844d669390e",
       "version": [
         1,
         0,
-        30
+        31
       ]
     }
   ]
