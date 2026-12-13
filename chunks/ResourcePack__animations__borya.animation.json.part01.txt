@@ -129,7 +129,7 @@
       }
     },
     "animation.borya.swing": {
-      "loop": false,
+      "loop": true,
       "animation_length": 0.25,
       "bones": {
         "rightArm": {
@@ -160,67 +160,78 @@
     },
     "animation.borya.crouch": {
       "loop": true,
+      "animation_length": 0.0417,
       "bones": {
-        "head": {
-          "rotation": [
-            -18.0,
-            0.0,
-            0.0
-          ],
-          "position": [
-            0.0,
-            -1.0,
-            0.0
-          ]
-        },
         "body": {
           "rotation": [
-            18.0,
-            0.0,
-            0.0
+            18,
+            0,
+            0
           ],
           "position": [
-            0.0,
-            1.0,
-            2.0
+            0,
+            -1,
+            2
+          ]
+        },
+        "head": {
+          "rotation": [
+            -10.5057,
+            -4.9982,
+            -0.1307
+          ],
+          "position": [
+            0,
+            -5,
+            0
           ]
         },
         "rightArm": {
           "rotation": [
-            37.5,
-            0.0,
-            0.0
+            19.5,
+            0,
+            0
           ],
           "position": [
-            0.0,
-            0.0,
-            1.0
+            0,
+            -4.5,
+            1
           ]
         },
         "leftArm": {
           "rotation": [
-            15.0,
-            0.0,
-            0.0
+            -3,
+            0,
+            0
           ],
           "position": [
-            -0.5,
-            0.0,
-            1.0
+            0,
+            -4.25,
+            1
           ]
         },
         "rightLeg": {
+          "rotation": [
+            -10.0033,
+            0.1525,
+            -2.4953
+          ],
           "position": [
-            0.0,
-            1.0,
-            2.0
+            0,
+            0,
+            5
           ]
         },
         "leftLeg": {
+          "rotation": [
+            10,
+            0,
+            0
+          ],
           "position": [
-            0.0,
-            1.0,
-            2.0
+            0,
+            0,
+            5
           ]
         }
       }
@@ -238,14 +249,3 @@
         "leftArm": {
           "rotation": [
             -20.0,
-            0.0,
-            0.0
-          ]
-        }
-      }
-    },
-    "animation.borya.head_turn": {
-      "loop": true,
-      "bones": {
-        "head": {
-          "rotation": [

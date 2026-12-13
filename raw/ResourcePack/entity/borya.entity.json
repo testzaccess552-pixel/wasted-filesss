@@ -67,7 +67,9 @@
         "scale": "0.94",
         "animate": [
           "bob_controller",
-          "move_controller",
+          {
+            "move_controller": "query.property('borya:crouch') == 0"
+          },
           "sneaking_controller",
           "holding_controller",
           "attack_controller",

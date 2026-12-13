@@ -1,4 +1,4 @@
-# ResourcePack/entity/borya.entity.json lines 1-97
+# ResourcePack/entity/borya.entity.json lines 1-99
 {
   "format_version": "1.10.0",
   "minecraft:client_entity": {
@@ -68,7 +68,9 @@
         "scale": "0.94",
         "animate": [
           "bob_controller",
-          "move_controller",
+          {
+            "move_controller": "query.property('borya:crouch') == 0"
+          },
           "sneaking_controller",
           "holding_controller",
           "attack_controller",
