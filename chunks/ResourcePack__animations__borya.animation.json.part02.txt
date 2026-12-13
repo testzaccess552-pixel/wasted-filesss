@@ -1,4 +1,4 @@
-# ResourcePack/animations/borya.animation.json lines 251-272
+# ResourcePack/animations/borya.animation.json lines 251-271
             -20.0,
             0.0,
             0.0
@@ -10,7 +10,6 @@
       "loop": true,
       "bones": {
         "head": {
-          "relative_to": "entity",
           "rotation": [
             "query.target_x_rotation",
             "query.target_y_rotation",

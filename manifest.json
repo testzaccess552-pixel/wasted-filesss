@@ -195,8 +195,8 @@
     {
       "path": "ResourcePack/animations/borya.animation.json",
       "kind": "text",
-      "bytes": 4984,
-      "lines": 272,
+      "bytes": 4949,
+      "lines": 271,
       "raw": "raw/ResourcePack/animations/borya.animation.json",
       "chunks": [
         "chunks/ResourcePack__animations__borya.animation.json.part01.txt",

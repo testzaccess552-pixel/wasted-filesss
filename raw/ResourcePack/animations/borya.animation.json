@@ -259,7 +259,6 @@
       "loop": true,
       "bones": {
         "head": {
-          "relative_to": "entity",
           "rotation": [
             "query.target_x_rotation",
             "query.target_y_rotation",
