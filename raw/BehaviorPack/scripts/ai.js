@@ -3094,9 +3094,7 @@ export function tickAmbience(borya, state, tick) {
   const crouching = !busy && tick < vibeState.crouchUntil;
   state.crouching = crouching;
   // Crouch: property drives animation.borya.crouch (native route via isSneaking is off by default).
-  const nativeCrouch = Boolean(!busy && owner && owner.isValid && owner.isSneaking && state.mode === "follow");
-  if (nativeCrouch) { try { borya.isSneaking = true; } catch {} }
-  const crouchProp = NATIVE_CROUCH ? 0 : (nativeCrouch || crouching ? 1 : 0);
+  const crouchProp = NATIVE_CROUCH ? 0 : (crouching ? 1 : 0);
   setPropertySafe(borya, "borya:crouch", crouchProp);
 
   // --- expression -------------------------------------------------------

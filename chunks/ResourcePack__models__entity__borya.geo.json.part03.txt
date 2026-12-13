@@ -3,7 +3,7 @@
         },
         {
           "name": "leftLeg",
-          "parent": "body",
+          "parent": "root",
           "pivot": [
             1.9,
             12.0,
