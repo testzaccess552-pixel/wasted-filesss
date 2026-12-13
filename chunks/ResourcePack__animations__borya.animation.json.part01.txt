@@ -1,4 +1,4 @@
-# ResourcePack/animations/borya.animation.json lines 1-224
+# ResourcePack/animations/borya.animation.json lines 1-240
 {
   "format_version": "1.8.0",
   "animations": {
@@ -142,29 +142,30 @@
     },
     "animation.borya.swing": {
       "loop": false,
-      "animation_length": 0.4,
+      "animation_length": 0.25,
       "bones": {
         "rightArm": {
           "rotation": {
-            "0.0": {
-              "post": [
-                -130.0,
-                0.0,
-                0.0
-              ]
-            },
-            "0.2": [
-              10.0,
+            "0.0": [
+              -63.1277,
+              19.6833,
+              -3.6163
+            ],
+            "0.0833": [
+              -77.5,
               0.0,
               0.0
             ],
-            "0.4": {
-              "post": [
-                -130.0,
-                0.0,
-                0.0
-              ]
-            }
+            "0.1667": [
+              -56.2477,
+              -24.3789,
+              -3.9477
+            ],
+            "0.25": [
+              -23.5705,
+              -16.5783,
+              9.7477
+            ]
           }
         }
       }
@@ -172,51 +173,66 @@
     "animation.borya.crouch": {
       "loop": true,
       "bones": {
-        "body": {
-          "position": [
+        "head": {
+          "rotation": [
+            -18.0,
             0.0,
-            -2.0,
             0.0
           ],
-          "rotation": [
-            20.0,
+          "position": [
             0.0,
+            -6.0,
             0.0
           ]
         },
-        "head": {
+        "body": {
           "rotation": [
-            -20.0,
+            18.0,
             0.0,
             0.0
+          ],
+          "position": [
+            0.0,
+            -3.0,
+            2.0
           ]
         },
         "rightArm": {
           "rotation": [
-            -30.0,
+            37.5,
             0.0,
-            6.0
+            0.0
+          ],
+          "position": [
+            0.0,
+            -4.5,
+            1.0
           ]
         },
         "leftArm": {
           "rotation": [
-            -30.0,
+            15.0,
             0.0,
-            -6.0
+            0.0
+          ],
+          "position": [
+            -0.5,
+            -4.25,
+            1.0
           ]
         },
         "rightLeg": {
-          "rotation": [
-            -20.0,
+          "position": [
             0.0,
-            0.0
+            -1.0,
+            2.0
           ]
         },
         "leftLeg": {
-          "rotation": [
-            -20.0,
+          "position": [
             0.0,
-            0.0
+            -1.0,
+            2.0
           ]
         }
       }

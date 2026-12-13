@@ -1219,7 +1219,7 @@ function setActionProperty(borya, value) {
   try { borya.setProperty("borya:action", value); } catch {}
 }
 
-const SWING_TICKS = 8;
+const SWING_TICKS = 5;
 function flashAction(borya, value, ticks = SWING_TICKS) {
   const token = (actionTokens.get(borya.id) || 0) + 1;
   actionTokens.set(borya.id, token);
@@ -1357,6 +1357,7 @@ function posKey(pos) {
  */
 export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
   if (!borya || !borya.isValid || !targetPos) return false;
+  if (state && state.crouching) speed *= 0.5;
   const dim = borya.dimension;
   const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
   const d = dist(borya.location, center);
@@ -1431,6 +1432,7 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
  */
 export function pathStepToward(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
   if (!borya || !borya.isValid || !targetPos) return null;
+  if (state && state.crouching) speed *= 0.5;
   const dim = borya.dimension;
   const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
   if (dist(borya.location, center) <= REACH_HARD) {

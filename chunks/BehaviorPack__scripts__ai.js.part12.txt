@@ -1,4 +1,6 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+    } catch {}
+    for (const m of list) {
       const dx = m.location.x - borya.location.x;
       const dz = m.location.z - borya.location.z;
       const d = Math.hypot(dx, dz) || 1;
@@ -247,5 +249,3 @@ function scanUndergroundEnvironment(borya, state, owner, tick) {
         say(borya, "mine_danger_signs", { cooldownTicks: 400 });
         break;
       }
-    } catch {}
-  }

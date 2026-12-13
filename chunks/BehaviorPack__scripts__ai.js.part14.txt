@@ -1,4 +1,6 @@
-# BehaviorPack/scripts/ai.js lines 3251-3385
+# BehaviorPack/scripts/ai.js lines 3251-3387
+
+  if (!state.fainted && (state.meters.energy <= 0.05 || state.meters.hunger <= 0.05)) {
     state.fainted = true;
     state.sleeping = false;
     state.activeOrder = null;

@@ -1,4 +1,6 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+  }
+  saveState();
 }
 
 export function checkBoryaMilestones(borya, state) {
@@ -247,5 +249,3 @@ function findCraftTableSpot(borya) {
 }
 
 function putCraftingTableBack(borya, state) {
-  const container = getBoryaContainer(borya);
-  if (container) addBagItem(borya, container, "minecraft:crafting_table", 1);

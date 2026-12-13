@@ -1,4 +1,6 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+  processEyeTransition(borya, state, tick);
+
   if (state.activeOrder) {
     stepActiveOrder(borya, state, tick);
     return;
@@ -247,5 +249,3 @@ function scanFrontHostile(borya, radius) {
       const v = borya.getViewDirection();
       const len = Math.hypot(v.x, v.z) || 1;
       view = { x: v.x / len, z: v.z / len };
-    } catch {}
-    for (const m of list) {

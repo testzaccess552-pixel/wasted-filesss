@@ -1,4 +1,6 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+  const container = getBoryaContainer(borya);
+  if (container) addBagItem(borya, container, "minecraft:crafting_table", 1);
   else {
     try { borya.dimension.spawnItem(new ItemStack("minecraft:crafting_table", 1), borya.location); } catch {}
   }
@@ -247,5 +249,3 @@ function stepActiveOrder(borya, state, tick) {
       state.mode = "free";
       finishOrder(borya, state, "at_home");
       say(borya, "home_done");
-      return;
-    }

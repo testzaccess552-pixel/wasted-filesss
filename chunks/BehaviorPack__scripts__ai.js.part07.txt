@@ -1,4 +1,6 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+      }
+      remaining -= take;
       taken[id] = (taken[id] || 0) + take;
     }
   }
@@ -247,5 +249,3 @@ export function awardMineXp(borya, state, amount) {
       cooldownKey: "mine_lvl_" + state.mine.level,
       silent: true
     });
-  }
-  saveState();
