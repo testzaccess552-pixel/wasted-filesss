@@ -7,9 +7,6 @@
         "default": {
           "transitions": [
             {
-              "head_turn": "query.property('borya:busy') == 1"
-            },
-            {
               "swinging": "query.property('borya:action') > 0"
             },
             {
@@ -147,20 +144,6 @@
           "transitions": [
             {
               "default": "!query.is_riding"
-            }
-          ]
-        },
-        "head_turn": {
-          "blend_transition": 0.1,
-          "animations": [
-            "head_turn"
-          ],
-          "transitions": [
-            {
-              "swinging": "query.property('borya:action') > 0"
-            },
-            {
-              "default": "query.property('borya:busy') == 0"
             }
           ]
         }

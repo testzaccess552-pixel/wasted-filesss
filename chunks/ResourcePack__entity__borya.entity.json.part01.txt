@@ -1,4 +1,4 @@
-# ResourcePack/entity/borya.entity.json lines 1-96
+# ResourcePack/entity/borya.entity.json lines 1-99
 {
   "format_version": "1.10.0",
   "minecraft:client_entity": {
@@ -79,7 +79,10 @@
           "riding_controller",
           "eyes",
           "anger_emblem",
-          "general"
+          "general",
+          {
+            "head_turn": "query.property('borya:busy') == 1 && !query.is_sleeping"
+          }
         ]
       },
       "render_controllers": [

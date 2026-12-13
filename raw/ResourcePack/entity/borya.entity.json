@@ -78,7 +78,10 @@
           "riding_controller",
           "eyes",
           "anger_emblem",
-          "general"
+          "general",
+          {
+            "head_turn": "query.property('borya:busy') == 1 && !query.is_sleeping"
+          }
         ]
       },
       "render_controllers": [
