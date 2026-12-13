@@ -1,4 +1,40 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+    if (order.progress >= order.targetCount || tick - order.startedTick >= mineDeadline) {
+      beginDelivery(borya, state, order, tick, "go_mining");
+    }
+    return;
+  }
+
+  if (order.type === "find_food") {
+    state.task = "find_food";
+    let prey = null;
+    if (order.preyId) {
+      try {
+        const candidate = world.getEntity(order.preyId);
+        if (candidate && candidate.isValid && candidate.dimension.id === dim.id) prey = candidate;
+      } catch {}
+    }
+    if (!prey) {
+      try {
+        const animals = dim.getEntities({ location: loc, maxDistance: 16 });
+        prey = animals.find(e => e.isValid && PASSIVE_PREY.has(e.typeId));
+        if (prey) order.preyId = prey.id;
+      } catch {}
+    }
+    if (!prey) {
+      say(borya, "hunger_around_empty");
+      finishOrder(borya, state, "idle");
+      return;
+    }
+    if (dist(loc, prey.location) > 2.3) {
+      trackStuck(borya, state, tick, prey.location);
+      steerToward(borya, prey.location, SCRIPT_COMMAND_SPEED);
+      return;
+    }
+    try {
+      state.lastHuntedPos = { ...prey.location };
+      state.lastHuntedTick = tick;
+      prey.applyDamage(20, { cause: "entityAttack", damagingEntity: borya });
       dim.playSound("mob.cat.hiss", loc, { volume: 0.8, pitch: 1.2 });
     } catch {}
     state.meters.energy = clampMeter(state.meters.energy - 0.18);
@@ -213,39 +249,3 @@ export function noteEyeAnger(state, ticks = 200) {
 }
 export function noteEyeSlit(state, ticks = 60) {
   const now = system.currentTick;
-  if (now - (state.eyeHitTick || -9999) <= 200) {
-    state.eyeHitCount = (state.eyeHitCount || 0) + 1;
-  } else {
-    state.eyeHitCount = 1;
-  }
-  state.eyeHitTick = now;
-  if (state.eyeHitCount >= 2) {
-    state.eyeAngryUntil = now + 200;
-    state.eyeHitCount = 0;
-  } else {
-    state.eyeSlitUntil = now + ticks;
-  }
-}
-export function noteEyeCurious(state, ticks = 40) {
-  const now = system.currentTick;
-  if ((state.eyeCuriousCooldownUntil || 0) > now) return;
-  state.eyeCuriousUntil = now + ticks;
-  state.eyeCuriousCooldownUntil = now + 300 + Math.floor(Math.random() * 300); // 15-30s
-}
-export function noteEyeGift(state, typeId) {
-  const id = typeId || "";
-  const now = system.currentTick;
-  if (id === "minecraft:totem_of_undying" || id === "minecraft:netherite_ingot" ||
-      id === "minecraft:netherite_scrap" || id === "minecraft:elytra" ||
-      id === "minecraft:heart_of_the_sea") {
-    state.eyeStarstruckUntil = now + 60;
-  } else if (id === "minecraft:enchanted_golden_apple" || FLOWERS.test(id)) {
-    state.eyeHappyUntil = now + 120;
-  } else {
-    state.eyeHappyUntil = now + 100;
-  }
-}
-export function noteEyeHappy(state, ticks = 100) {
-  state.eyeHappyUntil = system.currentTick + ticks;
-}
-export function noteEyeBreak(state, ticks = 40) {

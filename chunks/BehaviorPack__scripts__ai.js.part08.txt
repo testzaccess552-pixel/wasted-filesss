@@ -1,4 +1,40 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+  } catch {}
+
+  // Task 2: shared knockback helper (also clamps horizontal speed to 0.34).
+  applyKnockback(entity, nx, nz, speed, shouldJump ? 0.34 : 0);
+
+  // Issue 3: player-like footstep feedback while walking on the ground.
+  if (grounded && horiz > 0.3 && tick - lastStepSoundTick >= 12) {
+    lastStepSoundTick = tick;
+    try { entity.dimension.playSound("borya.step", entity.location, { volume: 0.5, pitch: 1.0 }); } catch {}
+  }
+}
+
+export function awardFightXp(borya, state, amount) {
+  if (!state.borya.fightUnlocked) return;
+  state.fight.xp += amount;
+  let leveled = false;
+  while (state.fight.level < FIGHT_XP_THRESHOLDS.length) {
+    const need = FIGHT_XP_THRESHOLDS[state.fight.level];
+    if (state.fight.xp < need) break;
+    state.fight.xp -= need;
+    state.fight.level += 1;
+    state.fight.points += 1;
+    leveled = true;
+  }
+  if (leveled) {
+    playBoryaSound(borya, "borya.skills.purr");
+    sayText(borya, `Borya reached Combat Level ${state.fight.level}! (+1 Fight Skill Point in [K] Skills)`, {
+      cooldownKey: "fight_lvl_" + state.fight.level,
+      silent: true
+    });
+  }
+  saveState();
+}
+
+export function awardMineXp(borya, state, amount) {
+  if (!state.borya.mineUnlocked) return;
   state.mine.xp += amount;
   let leveled = false;
   while (state.mine.level < MINE_XP_THRESHOLDS.length) {
@@ -213,39 +249,3 @@ function findNearestBlock(dim, center, yRadius, xzRadius, predicate) {
         }
       }
     }
-  }
-  return null;
-}
-
-function finishOrder(borya, state, newTask = "idle") {
-  state.activeOrder = null;
-  state.task = newTask;
-  syncBoryaBehavior(borya, state);
-  saveState();
-}
-
-/**
- * Finds a spot for the crafting table that Borya can really use: the cell and
- * the cell above must be free, the ground must be solid, and there must be a
- * standable cell nearby with a clear line of sight to the table.
- */
-function findCraftTableSpot(borya) {
-  const loc = borya.location;
-  const dim = borya.dimension;
-  const bx = Math.floor(loc.x);
-  const by = Math.floor(loc.y);
-  const bz = Math.floor(loc.z);
-  const rings = [];
-  for (let radius = 1.2; radius <= 3.0; radius += 0.4) {
-    for (let a = 0; a < 360; a += 12) {
-      rings.push([bx + Math.round(Math.cos(a * Math.PI / 180) * radius),
-                  bz + Math.round(Math.sin(a * Math.PI / 180) * radius)]);
-    }
-  }
-  for (const [cx,cz] of rings) {
-    for (const dy of [-1,0,1]) {
-      const pos={x:cx,y:by+dy,z:cz};
-      const lower=getBlockSafe(dim,pos);
-      const upper=getBlockSafe(dim,{x:cx,y:by+dy+1,z:cz});
-      const support=getBlockSafe(dim,{x:cx,y:by+dy-1,z:cz});
-      if(!isReplaceableBlock(lower) || !isReplaceableBlock(upper)) continue;

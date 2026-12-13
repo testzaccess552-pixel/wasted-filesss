@@ -1,4 +1,40 @@
-# BehaviorPack/scripts/ai.js lines 3251-3401
+# BehaviorPack/scripts/ai.js lines 3251-3437
+    state.meters.energy = clampMeter(state.meters.energy + 0.045);
+    state.task = "faint";
+    if (!state.faintStartTick) state.faintStartTick = tick;
+    const faintTicks = tick - (state.faintStartTick || tick);
+    if (faintTicks >= 200 && state.meters.energy >= 4.0 && state.meters.hunger >= 2.0) {
+      state.fainted = false;
+      state.faintStartTick = 0;
+      state.tired = false;
+      state.task = "idle";
+      syncBoryaBehavior(borya, state);
+      state.eyeJustWokeUntil = system.currentTick + 120;
+      say(borya, "woke_faint");
+    }
+  } else if (state.sleeping) {
+    state.meters.energy = clampMeter(state.meters.energy + 0.22);
+    state.task = "sleep";
+    const tod = world.getTimeOfDay();
+    const isDay = tod >= 0 && tod < 12000;
+    const sleptTicks = tick - (state.sleepStartTick || tick);
+    if (!state.sleepStartTick) state.sleepStartTick = tick;
+    if (isDay && state.meters.energy >= 10.0 && sleptTicks >= 300) {
+      state.sleeping = false;
+      state.sleepStartTick = 0;
+      state.tired = false;
+      state.task = "idle";
+      syncBoryaBehavior(borya, state);
+      state.eyeJustWokeUntil = system.currentTick + 120;
+      say(borya, "morning", { cooldownTicks: 600 });
+    }
+  } else {
+    state.meters.energy = clampMeter(
+      state.meters.energy + (isBusy ? -0.022 : 0.025)
+    );
+  }
+
+  if (!state.fainted && state.meters.hunger <= 4.5) {
     const ate = feedBoryaFromBag(borya, state);
     if (!ate && state.meters.hunger <= 2.2) {
       say(borya, "hunger_ask", { cooldownTicks: 360 });

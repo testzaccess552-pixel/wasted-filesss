@@ -58,7 +58,8 @@
         "swing": "animation.borya.swing",
         "eyes": "animation.borya.eyes",
         "crouch": "animation.borya.crouch",
-        "sit": "animation.borya.sit"
+        "sit": "animation.borya.sit",
+        "head_turn": "animation.borya.head_turn"
       },
       "scripts": {
         "pre_animation": [

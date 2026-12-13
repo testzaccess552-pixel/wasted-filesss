@@ -1,4 +1,40 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+  try {
+    const r = dim.getBlock({ x: bx, y: by + 2, z: bz });
+    roofSolid = Boolean(r && r.isSolid);
+  } catch {}
+
+  if (blockedSides === 4 && roofSolid) {
+    if (owner && owner.isValid && owner.dimension.id === dim.id && dist(owner.location, borya.location) <= 4.0) {
+      say(borya, "walled_shelter", { cooldownTicks: 300 });
+      return;
+    }
+    if (tick - state.lastWalledTick < 400) return;
+    state.lastWalledTick = tick;
+    state.walledCount += 1;
+    state.meters.relationship = clampMeter(state.meters.relationship - 2.0);
+    state.angryUntilTick = tick + 600;
+    try { noteEyeAnger(state, 600); } catch {}
+    if (state.walledCount === 1) {
+      say(borya, "walled_warn", { mad: true, cooldownTicks: 40 });
+      if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.walled.warn"] || "Warning: wall Borya in one more time and he will leave you forever."));
+    } else if (state.walledCount >= 2) {
+      say(borya, "walled_leave", { mad: true, cooldownTicks: 20 });
+      if (owner) owner.sendMessage("\u00A74" + (LANG["mcfriend.walled.left"] || "You crossed the line. Borya has left you forever."));
+      state.leftForever = true;
+      state.task = "left";
+      saveState();
+      try { borya.remove(); } catch {}
+    }
+    saveState();
+  }
+}
+
+function scanUndergroundEnvironment(borya, state, owner, tick) {
+  if (!isUnderground(borya)) return;
+  try {
+    borya.addEffect("night_vision", 300, { showParticles: false });
+  } catch {}
 
   const dim = borya.dimension;
   const loc = borya.location;
@@ -213,39 +249,3 @@ export function tickBoryaSlow(tick) {
   state.meters.hunger = clampMeter(state.meters.hunger - (isBusy ? 0.015 : 0.008));
 
   if (state.fainted) {
-    state.meters.energy = clampMeter(state.meters.energy + 0.045);
-    state.task = "faint";
-    if (!state.faintStartTick) state.faintStartTick = tick;
-    const faintTicks = tick - (state.faintStartTick || tick);
-    if (faintTicks >= 200 && state.meters.energy >= 4.0 && state.meters.hunger >= 2.0) {
-      state.fainted = false;
-      state.faintStartTick = 0;
-      state.tired = false;
-      state.task = "idle";
-      syncBoryaBehavior(borya, state);
-      state.eyeJustWokeUntil = system.currentTick + 120;
-      say(borya, "woke_faint");
-    }
-  } else if (state.sleeping) {
-    state.meters.energy = clampMeter(state.meters.energy + 0.22);
-    state.task = "sleep";
-    const tod = world.getTimeOfDay();
-    const isDay = tod >= 0 && tod < 12000;
-    const sleptTicks = tick - (state.sleepStartTick || tick);
-    if (!state.sleepStartTick) state.sleepStartTick = tick;
-    if (isDay && state.meters.energy >= 10.0 && sleptTicks >= 300) {
-      state.sleeping = false;
-      state.sleepStartTick = 0;
-      state.tired = false;
-      state.task = "idle";
-      syncBoryaBehavior(borya, state);
-      state.eyeJustWokeUntil = system.currentTick + 120;
-      say(borya, "morning", { cooldownTicks: 600 });
-    }
-  } else {
-    state.meters.energy = clampMeter(
-      state.meters.energy + (isBusy ? -0.022 : 0.025)
-    );
-  }
-
-  if (!state.fainted && state.meters.hunger <= 4.5) {

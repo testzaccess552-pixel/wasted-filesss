@@ -1,4 +1,40 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+  if (now - (state.eyeHitTick || -9999) <= 200) {
+    state.eyeHitCount = (state.eyeHitCount || 0) + 1;
+  } else {
+    state.eyeHitCount = 1;
+  }
+  state.eyeHitTick = now;
+  if (state.eyeHitCount >= 2) {
+    state.eyeAngryUntil = now + 200;
+    state.eyeHitCount = 0;
+  } else {
+    state.eyeSlitUntil = now + ticks;
+  }
+}
+export function noteEyeCurious(state, ticks = 40) {
+  const now = system.currentTick;
+  if ((state.eyeCuriousCooldownUntil || 0) > now) return;
+  state.eyeCuriousUntil = now + ticks;
+  state.eyeCuriousCooldownUntil = now + 300 + Math.floor(Math.random() * 300); // 15-30s
+}
+export function noteEyeGift(state, typeId) {
+  const id = typeId || "";
+  const now = system.currentTick;
+  if (id === "minecraft:totem_of_undying" || id === "minecraft:netherite_ingot" ||
+      id === "minecraft:netherite_scrap" || id === "minecraft:elytra" ||
+      id === "minecraft:heart_of_the_sea") {
+    state.eyeStarstruckUntil = now + 60;
+  } else if (id === "minecraft:enchanted_golden_apple" || FLOWERS.test(id)) {
+    state.eyeHappyUntil = now + 120;
+  } else {
+    state.eyeHappyUntil = now + 100;
+  }
+}
+export function noteEyeHappy(state, ticks = 100) {
+  state.eyeHappyUntil = system.currentTick + ticks;
+}
+export function noteEyeBreak(state, ticks = 40) {
   noteEyeCurious(state, ticks);
 }
 export function noteEyeSad(state, ticks = 100) {
@@ -213,39 +249,3 @@ function checkWallingTrap(borya, state, owner, tick) {
     } catch {}
   }
   let roofSolid = false;
-  try {
-    const r = dim.getBlock({ x: bx, y: by + 2, z: bz });
-    roofSolid = Boolean(r && r.isSolid);
-  } catch {}
-
-  if (blockedSides === 4 && roofSolid) {
-    if (owner && owner.isValid && owner.dimension.id === dim.id && dist(owner.location, borya.location) <= 4.0) {
-      say(borya, "walled_shelter", { cooldownTicks: 300 });
-      return;
-    }
-    if (tick - state.lastWalledTick < 400) return;
-    state.lastWalledTick = tick;
-    state.walledCount += 1;
-    state.meters.relationship = clampMeter(state.meters.relationship - 2.0);
-    state.angryUntilTick = tick + 600;
-    try { noteEyeAnger(state, 600); } catch {}
-    if (state.walledCount === 1) {
-      say(borya, "walled_warn", { mad: true, cooldownTicks: 40 });
-      if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.walled.warn"] || "Warning: wall Borya in one more time and he will leave you forever."));
-    } else if (state.walledCount >= 2) {
-      say(borya, "walled_leave", { mad: true, cooldownTicks: 20 });
-      if (owner) owner.sendMessage("\u00A74" + (LANG["mcfriend.walled.left"] || "You crossed the line. Borya has left you forever."));
-      state.leftForever = true;
-      state.task = "left";
-      saveState();
-      try { borya.remove(); } catch {}
-    }
-    saveState();
-  }
-}
-
-function scanUndergroundEnvironment(borya, state, owner, tick) {
-  if (!isUnderground(borya)) return;
-  try {
-    borya.addEffect("night_vision", 300, { showParticles: false });
-  } catch {}

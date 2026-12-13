@@ -821,6 +821,10 @@ function faceTarget(borya, targetPos) {
 }
 
 function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
+  // Approach first: do not swing until the block is within reach.
+  const inReach = approachTarget(borya, state, targetPos, tick);
+  if (!inReach) return false;
+
   const swing = order.swing;
   const same = Boolean(
     swing &&
@@ -837,8 +841,12 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
     order.swing = { pos: { ...targetPos }, tick, count: 0, tool: held || state.gear.mainhand };
     if (held) showHeldItem(borya, held);
     faceTarget(borya, targetPos);
-    flashAction(borya, 1, SWING_TICKS);
-    playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
+    // One tick so the head tracks before the arm swings.
+    system.runTimeout(() => {
+      if (!borya || !borya.isValid) return;
+      flashAction(borya, 1, SWING_TICKS);
+      playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
+    }, 1);
     return false;
   }
 
@@ -861,8 +869,11 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   swing.tick = tick;
   swing.count += 1;
   faceTarget(borya, targetPos);
-  flashAction(borya, 1, SWING_TICKS);
-  playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
+  system.runTimeout(() => {
+    if (!borya || !borya.isValid) return;
+    flashAction(borya, 1, SWING_TICKS);
+    playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
+  }, 1);
 
   // Issue 7: number of swings scales with block hardness and the equipped tool.
   let needed = opts.swings || SWINGS_TO_BREAK;
@@ -1072,15 +1083,15 @@ function blocksBorya(borya, pos) {
 
 // Task 3: reason code of the last placement attempt (for in-game debugging).
 export let lastPlacementReason = "none";
-const PLACEMENT_DEBUG = false;
+const PLACEMENT_DEBUG = true;
 const placementLogged = new Set();
-function placementFail(code, typeId) {
+function placementFail(code, typeId, extra = "") {
   lastPlacementReason = code;
   if (PLACEMENT_DEBUG) {
     const key = code + "|" + typeId;
     if (!placementLogged.has(key)) {
       placementLogged.add(key);
-      try { console.warn("[Borya placement] " + code + " for " + typeId); } catch {}
+      try { console.warn("[Borya placement] " + code + " for " + typeId + (extra ? " :: " + extra : "")); } catch {}
     }
   }
   return false;
@@ -1123,31 +1134,51 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
   }
 
   const center = { x: bx + 0.5, y: by + 0.5, z: bz + 0.5 };
-  if (dist(borya.location, center) > 3.8) return placementFail("reach", typeId);
+  if (dist(borya.location, center) > 3.8) {
+    // Out of reach: walk toward the spot before giving up.
+    try { approachTarget(borya, state, pos, system.currentTick); } catch {}
+    if (dist(borya.location, center) > 3.8) return placementFail("reach", typeId, `d=${dist(borya.location, center).toFixed(2)}`);
+  }
 
-  // AABB self-overlap: Borya is 0.6 x 1.75.
+  // AABB self-overlap: only matters when the block lands at Borya's feet level.
   const loc = borya.location;
   const dx = loc.x - center.x;
   const dz = loc.z - center.z;
-  const yOverlap = loc.y < by + 1 && loc.y + 1.75 > by;
-  if (Math.abs(dx) < 0.8 && Math.abs(dz) < 0.8 && yOverlap) return placementFail("self-overlap", typeId);
+  const feetY = Math.floor(loc.y);
+  const yOverlap = by === feetY && loc.y < by + 1 && loc.y + 1.75 > by;
+  if (by === feetY && Math.abs(dx) < 0.8 && Math.abs(dz) < 0.8 && yOverlap) return placementFail("self-overlap", typeId);
 
   // One shared consume function bound to Borya's REAL storage.
+  // Container first; if the item is not there, fall back to the equipped gear.
+  const container = getBoryaContainer(borya);
+  const gearSlotOf = tid =>
+    state && state.gear && state.gear.mainhand === tid ? "mainhand"
+      : state && state.gear && state.gear.offhand === tid ? "offhand"
+      : null;
   const consumeItemFn = (tid, dryRun = false) => {
-    const container = getBoryaContainer(borya);
-    if (!container) return false;
-    for (let i = 0; i < container.size; i++) {
-      const it = container.getItem(i);
-      if (!it || it.typeId !== tid) continue;
+    if (container) {
+      for (let i = 0; i < container.size; i++) {
+        const it = container.getItem(i);
+        if (!it || it.typeId !== tid) continue;
+        if (dryRun) return true;
+        if (it.amount <= 1) container.setItem(i, undefined);
+        else { it.amount -= 1; container.setItem(i, it); }
+        refreshBagSummary(borya, state);
+        return true;
+      }
+    }
+    const slot = gearSlotOf(tid);
+    if (slot) {
       if (dryRun) return true;
-      if (it.amount <= 1) container.setItem(i, undefined);
-      else { it.amount -= 1; container.setItem(i, it); }
-      refreshBagSummary(borya, state);
+      state.gear[slot] = undefined;
+      try { syncEquipmentVisual(borya, state); } catch {}
       return true;
     }
     return false;
   };
-  if (!consumeItemFn(typeId, true)) return placementFail("no-item", typeId);
+  if (!consumeItemFn(typeId, true)) {
+    return placementFail("no-item", typeId, `container=${container ? container.size : "null"} main=${state && state.gear ? state.gear.mainhand : "?"}`);
+  }
 
   const cardinal = boryaCardinal(borya);
   const fd = cardinal === "north" ? 2 : cardinal === "south" ? 3 : cardinal === "west" ? 4 : 5;
@@ -1165,10 +1196,10 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
   }
   if (!permutation) return placementFail("no-permutation", typeId);
 
-  // Simulated-player placement: look, hold, swing.
-  try { borya.lookAt(center); } catch {}
+  // Simulated-player placement: face the spot, place, then swing one tick later
+  // so the head has visibly tracked before the arm moves.
+  faceTarget(borya, pos);
   showHeldItem(borya, typeId);
-  flashAction(borya, 2, SWING_TICKS);
 
   let placed = false;
   try {
@@ -1195,7 +1226,12 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
   }
 
   try { dim.playSound("dig.stone", center, { volume: 0.7, pitch: 1.1 }); } catch {}
-  playSwingFeedback(borya, cell, "random.wood_click", 1.0);
+  // Swing after the placement, one tick after faceTarget, so the look is visible.
+  system.runTimeout(() => {
+    if (!borya || !borya.isValid) return;
+    flashAction(borya, 2, SWING_TICKS);
+    playSwingFeedback(borya, cell, "random.wood_click", 1.0);
+  }, 1);
   saveState();
   lastPlacementReason = "ok";
   return true;

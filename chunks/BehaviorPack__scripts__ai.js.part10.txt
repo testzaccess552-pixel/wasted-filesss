@@ -1,4 +1,40 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+  }
+
+  if (order.type === "recall") {
+    const owner = getOwnerPlayer(state);
+    if (!owner || !owner.isValid || owner.dimension.id !== dim.id) {
+      finishOrder(borya, state, "idle");
+      say(borya, "mcfriend.recall.failed", { cooldownTicks: 300 });
+      return;
+    }
+    state.task = "recall";
+    const dOwner = dist(loc, owner.location);
+    if (dOwner <= 2.4) {
+      state.mode = "follow";
+      finishOrder(borya, state, "idle");
+      say(borya, "mcfriend.recall.done", { cooldownTicks: 200 });
+      return;
+    }
+    if (tick - order.startedTick > 1600) {
+      finishOrder(borya, state, "idle");
+      say(borya, "mcfriend.recall.failed", { cooldownTicks: 300 });
+      return;
+    }
+    // Walk back with the A* service so he does not get stuck on the way.
+    const waypoint = pathStepToward(borya, state, owner.location, tick, SCRIPT_COMMAND_SPEED);
+    if (!waypoint) {
+      trackStuck(borya, state, tick, owner.location);
+      steerToward(borya, owner.location, SCRIPT_COMMAND_SPEED);
+    }
+    return;
+  }
+
+  if (order.type === "go_home") {
+    const target = state.bedPos || state.homePos;
+    if (!target || dim.id !== (state.bedPos ? state.bedDim : state.homeDim)) {
+      finishOrder(borya, state, "idle");
+      say(borya, "no_home");
       return;
     }
     state.task = "go_home";
@@ -213,39 +249,3 @@
     if (!broke) return;
     order.targetPos = null;
 
-    if (order.progress >= order.targetCount || tick - order.startedTick >= mineDeadline) {
-      beginDelivery(borya, state, order, tick, "go_mining");
-    }
-    return;
-  }
-
-  if (order.type === "find_food") {
-    state.task = "find_food";
-    let prey = null;
-    if (order.preyId) {
-      try {
-        const candidate = world.getEntity(order.preyId);
-        if (candidate && candidate.isValid && candidate.dimension.id === dim.id) prey = candidate;
-      } catch {}
-    }
-    if (!prey) {
-      try {
-        const animals = dim.getEntities({ location: loc, maxDistance: 16 });
-        prey = animals.find(e => e.isValid && PASSIVE_PREY.has(e.typeId));
-        if (prey) order.preyId = prey.id;
-      } catch {}
-    }
-    if (!prey) {
-      say(borya, "hunger_around_empty");
-      finishOrder(borya, state, "idle");
-      return;
-    }
-    if (dist(loc, prey.location) > 2.3) {
-      trackStuck(borya, state, tick, prey.location);
-      steerToward(borya, prey.location, SCRIPT_COMMAND_SPEED);
-      return;
-    }
-    try {
-      state.lastHuntedPos = { ...prey.location };
-      state.lastHuntedTick = tick;
-      prey.applyDamage(20, { cause: "entityAttack", damagingEntity: borya });

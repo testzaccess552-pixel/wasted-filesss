@@ -1,4 +1,40 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+      dim,
+      borya.location,
+      (node) => {
+        const c = { x: node.x + 0.5, y: node.y + 0.5, z: node.z + 0.5 };
+        return dist(c, center) <= REACH_APPROACH;
+      },
+      { goalPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z }, allowParkour: true }
+    );
+  }
+
+  if (!pathState.path) {
+    pathState.path = stepFinderInJob(pathState.finder, 64);
+    if (!pathState.path) {
+      if (pathState.finder.exhausted) {
+        clearPath();
+        trackStuck(borya, state, tick, center);
+        steerToward(borya, center, speed);
+      }
+      return null;
+    }
+  }
+
+  const node = pathState.path[pathState.index];
+  if (!node) {
+    clearPath();
+    return null;
+  }
+  const waypoint = { x: node.x + 0.5, y: node.y, z: node.z + 0.5 };
+  if (dist(borya.location, waypoint) < 0.5) {
+    pathState.index += 1;
+    if (pathState.index >= pathState.path.length) clearPath();
+    return null;
+  }
+  trackStuck(borya, state, tick, center);
+  steerToward(borya, waypoint, speed);
+  return waypoint;
 }
 
 function takeLootFromBag(borya, loot) {
@@ -213,39 +249,3 @@ export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
       lastRotateTick = tick;
       entity.setRotation({ x: 0, y: cur + delta * 0.6 });
     }
-  } catch {}
-
-  // Task 2: shared knockback helper (also clamps horizontal speed to 0.34).
-  applyKnockback(entity, nx, nz, speed, shouldJump ? 0.34 : 0);
-
-  // Issue 3: player-like footstep feedback while walking on the ground.
-  if (grounded && horiz > 0.3 && tick - lastStepSoundTick >= 12) {
-    lastStepSoundTick = tick;
-    try { entity.dimension.playSound("borya.step", entity.location, { volume: 0.5, pitch: 1.0 }); } catch {}
-  }
-}
-
-export function awardFightXp(borya, state, amount) {
-  if (!state.borya.fightUnlocked) return;
-  state.fight.xp += amount;
-  let leveled = false;
-  while (state.fight.level < FIGHT_XP_THRESHOLDS.length) {
-    const need = FIGHT_XP_THRESHOLDS[state.fight.level];
-    if (state.fight.xp < need) break;
-    state.fight.xp -= need;
-    state.fight.level += 1;
-    state.fight.points += 1;
-    leveled = true;
-  }
-  if (leveled) {
-    playBoryaSound(borya, "borya.skills.purr");
-    sayText(borya, `Borya reached Combat Level ${state.fight.level}! (+1 Fight Skill Point in [K] Skills)`, {
-      cooldownKey: "fight_lvl_" + state.fight.level,
-      silent: true
-    });
-  }
-  saveState();
-}
-
-export function awardMineXp(borya, state, amount) {
-  if (!state.borya.mineUnlocked) return;
