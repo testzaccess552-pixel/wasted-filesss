@@ -1,4 +1,47 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+    state.pendingQuestion = {
+      id: "mine_invite",
+      prompt: "Borya wants to learn to mine ore with you!",
+      yesLabel: "Let's go",
+      noLabel: "No",
+      createdTick: tick
+    };
+    say(borya, "ask_mine_day", { cooldownTicks: 600 });
+    saveState();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: expressions, stance, glance, AFK awareness and idle chatter
+// ---------------------------------------------------------------------------
+export const EXPRESSION_NORMAL = 0;
+export const EXPRESSION_BLINK = 1;
+export const EXPRESSION_HAPPY = 2;
+export const EXPRESSION_ANGRY = 3;
+export const EXPRESSION_SLEEPY = 4;
+export const EXPRESSION_CURIOUS = 5;
+
+const vibeState = {
+  expression: EXPRESSION_NORMAL,
+  blinkUntil: 0,
+  nextBlink: 40,
+  crouchUntil: 0
+};
+
+const afkState = {
+  lastPos: null,
+  lastMoveTick: 0
+};
+
+function setPropertySafe(entity, key, value) {
+  try { entity.setProperty(key, value); } catch {}
+}
+
+let expressionHold = 0;
+
+export function setExpression(borya, value, ticks = 40) {
+  vibeState.expression = value;
+  setPropertySafe(borya, "borya:expression", value);
   expressionHold = ticks;
 }
 
@@ -22,8 +65,9 @@ export function tickAmbience(borya, state, tick) {
   const crouching = !busy && tick < vibeState.crouchUntil;
   state.crouching = crouching;
   setPropertySafe(borya, "borya:is_sneaking", crouching);
+  try { borya.isSneaking = crouching; } catch {}
 
-  // (idle glance removed; tickGaze drives borya:look_yaw/look_pitch)
+  // Head offset: tickGaze writes borya:look_yaw/look_pitch (work target only).
 
   // --- blinking ---------------------------------------------------------
   if (tick >= vibeState.nextBlink) {
@@ -205,47 +249,3 @@ export function tickBoryaSlow(tick) {
   if (!state.fainted && !state.sleeping && !state.activeOrder) {
     if ((isNight || state.tired) && state.bedPos && borya.dimension.id === state.bedDim) {
       if (dist(borya.location, state.bedPos) <= 22 && !isAngry(state, tick)) {
-        state.sleeping = true;
-        state.task = "sleep";
-        syncBoryaBehavior(borya, state);
-        say(borya, "goodnight", { cooldownTicks: 600 });
-      }
-    } else if (isNight && !state.bedPos && state.trustReady) {
-      say(borya, "ask_bed_wanted", { cooldownTicks: 1200 });
-    }
-  }
-
-  if (!state.fainted && !state.sleeping && isRaining(borya.dimension)) {
-    say(borya, "rain_start", { cooldownTicks: 600 });
-  }
-
-  if (tick % 40 === 0) {
-    checkWallingTrap(borya, state, owner, tick);
-  }
-
-  if (!state.fainted && !state.sleeping) {
-    scanUndergroundEnvironment(borya, state, owner, tick);
-  }
-
-  if (tick % 600 === 0 && !state.fainted && !state.sleeping && !state.activeOrder) {
-    runAutonomousCrafting(borya, state, (k, o) => say(borya, k, o));
-  }
-
-  if (tick % 900 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && owner) {
-    if (isAngry(state, tick)) {
-      say(borya, "angry_refuse", { mad: true, cooldownTicks: 240 });
-    } else if (!state.borya.mineUnlocked && state.trustReady && !state.pendingQuestion && tod < 12000 && Math.random() < 0.45) {
-      state.pendingQuestion = {
-        id: "mine_invite",
-        prompt: "Wanna take Borya to a mine today?",
-        yesLabel: "Let's go",
-        noLabel: "No",
-        createdTick: tick
-      };
-      say(borya, "ask_mine_day", { cooldownTicks: 600 });
-    } else {
-      say(borya, "thought", { cooldownTicks: 600 });
-    }
-  }
-
-  if (tick % 400 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && state.trustReady && !isAngry(state, tick)) {

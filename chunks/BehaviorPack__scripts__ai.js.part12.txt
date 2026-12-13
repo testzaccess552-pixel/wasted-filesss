@@ -1,4 +1,47 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+    candidate = EYE_CLOSED;
+  } else if (tick < state.eyeAngryUntil ||
+             (state.meters.relationship < 2 && tick >= state.eyeStarstruckUntil && tick >= state.eyeHappyUntil)) {
+    candidate = EYE_ANGRY;
+  } else if (tick < state.eyeSlitUntil) {
+    candidate = EYE_SLIT;
+  } else if (tick < state.eyeStarstruckUntil) {
+    candidate = EYE_STARSTRUCK;
+    isEvent = true;
+  } else if (tick < state.eyeHappyUntil) {
+    candidate = EYE_HAPPY;
+    isEvent = true;
+  } else {
+    let sad = health < 0.4;
+    if (!sad && state.meters.hunger < 3) sad = true;
+    if (!sad && state.meters.relationship < 3) sad = true;
+    if (!sad && tick < state.eyeSadUntil) sad = true;
+    if (!sad && owner && owner.isValid && tick - (state.lastOwnerSeenTick || 0) > 1200) sad = true;
+
+    if (sad) {
+      candidate = EYE_SAD;
+    } else if (state.eyeLookActive) {
+      if (Math.abs(yaw) / 10 >= Math.abs(pitch) / 6) candidate = yaw > 0 ? EYE_LOOK_LEFT : EYE_LOOK_RIGHT;
+      else candidate = pitch > 0 ? EYE_UP : EYE_DOWN;
+    } else if (tick < state.eyeCuriousUntil) {
+      candidate = EYE_CURIOUS;
+      isEvent = true;
+    } else if (state.tired || state.meters.energy < 3 || tick < state.eyeJustWokeUntil) {
+      candidate = EYE_HALF_LIDDED;
+    } else {
+      candidate = EYE_NORMAL;
+    }
+  }
+
+  // Idle blink in any stable state (including NORMAL), never while closed/blinking.
+  const stable = !state.eyeTransitioning && state.eye !== EYE_CLOSED &&
+                 (state.eye > EYE_BLINK3 || state.eye === EYE_NORMAL);
+  if (stable && candidate === state.eye && tick >= (state.eyeNextIdleBlink || 0)) {
+    state.eyeNextIdleBlink = tick + 80 + Math.floor(Math.random() * 60);
+    startEyeTransition(borya, state, tick, state.eye, true);
+    return;
+  }
+
   if (candidate === state.eye) {
     state.eyeStableSince = tick;
     state.eyeStableCandidate = candidate;
@@ -206,46 +249,3 @@ function scanUndergroundEnvironment(borya, state, owner, tick) {
   }
 
   if (!state.borya.mineUnlocked && owner && dist(loc, owner.location) < 10 && !state.pendingQuestion && state.trustReady) {
-    state.pendingQuestion = {
-      id: "mine_invite",
-      prompt: "Borya wants to learn to mine ore with you!",
-      yesLabel: "Let's go",
-      noLabel: "No",
-      createdTick: tick
-    };
-    say(borya, "ask_mine_day", { cooldownTicks: 600 });
-    saveState();
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Phase 2: expressions, stance, glance, AFK awareness and idle chatter
-// ---------------------------------------------------------------------------
-export const EXPRESSION_NORMAL = 0;
-export const EXPRESSION_BLINK = 1;
-export const EXPRESSION_HAPPY = 2;
-export const EXPRESSION_ANGRY = 3;
-export const EXPRESSION_SLEEPY = 4;
-export const EXPRESSION_CURIOUS = 5;
-
-const vibeState = {
-  expression: EXPRESSION_NORMAL,
-  blinkUntil: 0,
-  nextBlink: 40,
-  crouchUntil: 0
-};
-
-const afkState = {
-  lastPos: null,
-  lastMoveTick: 0
-};
-
-function setPropertySafe(entity, key, value) {
-  try { entity.setProperty(key, value); } catch {}
-}
-
-let expressionHold = 0;
-
-export function setExpression(borya, value, ticks = 40) {
-  vibeState.expression = value;
-  setPropertySafe(borya, "borya:expression", value);

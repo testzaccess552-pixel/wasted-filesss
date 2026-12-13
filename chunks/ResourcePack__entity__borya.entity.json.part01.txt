@@ -54,21 +54,21 @@
       },
       "scripts": {
         "scale": "0.94",
-        "initialize": [
-          "variable.attack_time = 0.0;"
-        ],
+        "initialize": [],
         "animate": [
-          "glance",
+          {
+            "look_at_target": "query.variant < 2"
+          },
+          {
+            "glance": "query.variant < 2"
+          },
           "eyes",
           "player_motion",
           {
-            "crouch": "query.is_sneaking"
+            "crouch": "query.property('borya:is_sneaking')"
           },
           {
             "holding": "query.get_equipped_item_name(0) != ''"
-          },
-          {
-            "combat_swing": "variable.attack_time > 0"
           },
           "anger_emblem",
           "general"

@@ -690,6 +690,28 @@ function equipToolForTask(borya, state, kind) {
  * way. `opts.onBreak` performs the real break and the rewards.
  * Returns true on the tick the block actually breaks.
  */
+/**
+ * Turns Borya toward a block centre. Uses Entity.lookAt when the API supports
+ * it, otherwise falls back to a direct yaw. Returns false only when both fail.
+ */
+function faceTarget(borya, targetPos) {
+  if (!borya || !borya.isValid || !targetPos) return false;
+  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  try {
+    borya.lookAt(center);
+    return true;
+  } catch {}
+  try {
+    const loc = borya.location;
+    const yaw = (Math.atan2(-(center.x - loc.x), center.z - loc.z) * 180) / Math.PI;
+    borya.setRotation({ x: 0, y: yaw });
+    return true;
+  } catch (err) {
+    console.warn(`[Borya] could not face ${JSON.stringify(targetPos)}: ${err}`);
+    return false;
+  }
+}
+
 function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   const swing = order.swing;
   const same = Boolean(
@@ -706,6 +728,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
     try { borya.triggerEvent('borya:set_manual'); } catch {}
     order.swing = { pos: { ...targetPos }, tick, count: 0, tool: held || state.gear.mainhand };
     if (held) showHeldItem(borya, held);
+    faceTarget(borya, targetPos);
     flashAction(borya, 1, SWING_INTERVAL + 1);
     playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
     return false;
@@ -729,7 +752,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   if (tick - swing.tick < SWING_INTERVAL) return false;
   swing.tick = tick;
   swing.count += 1;
-  try { borya.lookAt({ x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 }); } catch {}
+  faceTarget(borya, targetPos);
   flashAction(borya, 1, SWING_INTERVAL + 1);
   playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
 
@@ -1245,6 +1268,7 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
   const d = dist(borya.location, center);
   if (d <= REACH_HARD) {
     clearPath();
+    faceTarget(borya, targetPos);
     return true;
   }
 
@@ -2368,49 +2392,68 @@ function stepActiveOrder(borya, state, tick) {
 /**
  * Per-tick smooth movement loop for active orders, bed walking, and follow catch-up.
  */
-const gazeState = { yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0, holdUntil: 0 };
-const GAZE_SAFE = (e, v) => { try { e.setProperty(v[0], v[1]); } catch {} };
+// Gaze is deterministic: work target first, owner second, neutral otherwise.
+// No random head motion, and the state is per entity so two Boryas never share it.
+const gazeById = new Map();
+function gazeFor(borya) {
+  let g = gazeById.get(borya.id);
+  if (!g) {
+    g = { yaw: 0, pitch: 0 };
+    gazeById.set(borya.id, g);
+  }
+  return g;
+}
+function lookAngles(from, to) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dz = to.z - from.z;
+  return {
+    yaw: (Math.atan2(-dx, dz) * 180) / Math.PI,
+    pitch: (Math.atan2(dy, Math.hypot(dx, dz) || 1) * 180) / Math.PI
+  };
+}
+function workFocusPos(state) {
+  const order = state && state.activeOrder;
+  if (!order) return null;
+  const p = (order.swing && order.swing.pos) || order.tablePos || order.targetPos || order.deliverPos;
+  if (!p) return null;
+  return { x: p.x + 0.5, y: p.y + 0.5, z: p.z + 0.5 };
+}
 export function tickGaze(borya, state, tick) {
   if (!borya || !borya.isValid) return;
-  const sleeping = Boolean(state && (state.fainted || state.sleeping));
-  let owner = null;
-  try { owner = getOwnerPlayer(state); } catch {}
-  if (sleeping) {
-    gazeState.targetYaw = 0;
-    gazeState.targetPitch = 0;
-  } else if (tick >= (gazeState.holdUntil || 0)) {
-    const r = Math.random();
-    if (owner && owner.isValid && r < 0.4) {
-      try {
-        const dx = owner.location.x - borya.location.x;
-        const dz = owner.location.z - borya.location.z;
-        const dy = (owner.location.y + 1.6) - (borya.location.y + 1.5);
-        const yaw = Math.atan2(-dx, dz) * 180 / Math.PI;
-        const pitch = Math.atan2(dy, Math.hypot(dx, dz) || 1) * 180 / Math.PI;
-        gazeState.targetYaw = Math.max(-30, Math.min(30, yaw));
-        gazeState.targetPitch = Math.max(-10, Math.min(10, pitch));
-      } catch {}
-      gazeState.holdUntil = tick + 40 + Math.floor(Math.random() * 100);
-    } else if (r < 0.75) {
-      gazeState.targetYaw = (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 20);
-      gazeState.targetPitch = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 7);
-      gazeState.holdUntil = tick + 60 + Math.floor(Math.random() * 140);
-    } else {
-      gazeState.targetYaw = 0;
-      gazeState.targetPitch = 0;
-      gazeState.holdUntil = tick + 60 + Math.floor(Math.random() * 140);
+  const g = gazeFor(borya);
+  let targetYaw = 0;
+  let targetPitch = 0;
+  if (state && !state.fainted && !state.sleeping) {
+    const focus = workFocusPos(state);
+    if (focus) {
+      const a = lookAngles(borya.location, focus);
+      targetYaw = a.yaw;
+      targetPitch = a.pitch;
+    } else if (!state.activeOrder) {
+      // Idle: native look_at_target owns the head, so ease the offset out.
+      targetYaw = 0;
+      targetPitch = 0;
     }
   }
-  gazeState.yaw += Math.max(-1.5, Math.min(1.5, (gazeState.targetYaw || 0) - gazeState.yaw));
-  gazeState.pitch += Math.max(-0.8, Math.min(0.8, (gazeState.targetPitch || 0) - gazeState.pitch));
-  gazeState.yaw = Math.max(-30, Math.min(30, gazeState.yaw));
-  gazeState.pitch = Math.max(-10, Math.min(10, gazeState.pitch));
-  const ry = Math.round(gazeState.yaw * 10) / 10;
-  const rp = Math.round(gazeState.pitch * 10) / 10;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  targetYaw = clamp(targetYaw, -30, 30);
+  targetPitch = clamp(targetPitch, -10, 10);
+  const stepYaw = Math.abs(targetYaw) > Math.abs(g.yaw) ? 4.0 : 3.0;
+  const stepPitch = Math.abs(targetPitch) > Math.abs(g.pitch) ? 2.0 : 1.5;
+  g.yaw = clamp(g.yaw + clamp(targetYaw - g.yaw, -stepYaw, stepYaw), -30, 30);
+  g.pitch = clamp(g.pitch + clamp(targetPitch - g.pitch, -stepPitch, stepPitch), -10, 10);
+  if (Math.abs(g.yaw) < 0.1) g.yaw = 0;
+  if (Math.abs(g.pitch) < 0.1) g.pitch = 0;
+  const ry = Math.round(g.yaw * 10) / 10;
+  const rp = Math.round(g.pitch * 10) / 10;
   let curY = 0, curP = 0;
-  try { curY = borya.getProperty("borya:look_yaw") || 0; curP = borya.getProperty("borya:look_pitch") || 0; } catch {}
-  if (Math.abs(ry - curY) >= 0.1) GAZE_SAFE(borya, ["borya:look_yaw", ry]);
-  if (Math.abs(rp - curP) >= 0.1) GAZE_SAFE(borya, ["borya:look_pitch", rp]);
+  try {
+    curY = borya.getProperty("borya:look_yaw") || 0;
+    curP = borya.getProperty("borya:look_pitch") || 0;
+  } catch {}
+  try { if (Math.abs(ry - curY) >= 0.1) borya.setProperty("borya:look_yaw", ry); } catch {}
+  try { if (Math.abs(rp - curP) >= 0.1) borya.setProperty("borya:look_pitch", rp); } catch {}
 }
 
 export function tickBoryaMove(tick) {
@@ -3021,8 +3064,9 @@ export function tickAmbience(borya, state, tick) {
   const crouching = !busy && tick < vibeState.crouchUntil;
   state.crouching = crouching;
   setPropertySafe(borya, "borya:is_sneaking", crouching);
+  try { borya.isSneaking = crouching; } catch {}
 
-  // (idle glance removed; tickGaze drives borya:look_yaw/look_pitch)
+  // Head offset: tickGaze writes borya:look_yaw/look_pitch (work target only).
 
   // --- blinking ---------------------------------------------------------
   if (tick >= vibeState.nextBlink) {

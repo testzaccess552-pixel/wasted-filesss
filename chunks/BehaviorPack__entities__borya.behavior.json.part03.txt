@@ -1,4 +1,5 @@
-# BehaviorPack/entities/borya.behavior.json lines 501-702
+# BehaviorPack/entities/borya.behavior.json lines 501-703
+            "borya:ai_free"
           ]
         }
       },

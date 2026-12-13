@@ -25,17 +25,8 @@
           ]
         },
         {
-          "name": "waist",
-          "parent": "root",
-          "pivot": [
-            0.0,
-            12.0,
-            0.0
-          ]
-        },
-        {
           "name": "body",
-          "parent": "waist",
+          "parent": "root",
           "pivot": [
             0.0,
             24.0,
@@ -249,3 +240,12 @@
             0,
             1
           ]
+        },
+        {
+          "name": "eyelid_right",
+          "parent": "head",
+          "pivot": [
+            2.0,
+            29.0,
+            -4.59
+          ],

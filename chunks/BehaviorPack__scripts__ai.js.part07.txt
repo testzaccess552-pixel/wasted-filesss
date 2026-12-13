@@ -1,4 +1,28 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+    const ground = dim.getBlock({ x: Math.floor(loc.x), y: Math.floor(loc.y - 0.05), z: Math.floor(loc.z) });
+    grounded = Boolean(ground && ground.isSolid);
+  } catch {}
+  const canJump = grounded && vel.y < 0.08;
+
+  let shouldJump = false;
+  let obstacleAhead = false;
+  let wallAhead = false;
+  let gapAhead = false;
+  let gapDeep = false;
+  const tick = system.currentTick;
+
+  try {
+    // Probe the ground in front of us (two samples catch step edges reliably).
+    for (const ahead of [0.6, 1.15]) {
+      const fx = Math.floor(loc.x + nx * ahead);
+      const fz = Math.floor(loc.z + nz * ahead);
+      const foot = dim.getBlock({ x: fx, y: by, z: fz });
+      const lower = dim.getBlock({ x: fx, y: by + 1, z: fz });
+      const upper = dim.getBlock({ x: fx, y: by + 2, z: fz });
+      const floorBelow = dim.getBlock({ x: fx, y: by - 1, z: fz });
+      const floorFarBelow = dim.getBlock({ x: fx, y: by - 3, z: fz });
+
+      if (foot && foot.isSolid && !isPassable(foot)) {
         if (isPassable(lower) && isPassable(upper)) obstacleAhead = true;
         else wallAhead = true;
         break;
@@ -225,27 +249,3 @@ export function handleBoryaDroppedItems(borya, state, tick) {
       }
       if (res.perm?.reasonKey) {
         say(borya, res.perm.reasonKey, {
-          tag: res.perm.tag,
-          vars: res.perm.vars,
-          mad: false,
-          cooldownTicks: 80
-        });
-      } else if (res.perm?.langKey && LANG[res.perm.langKey]) {
-        sayText(borya, LANG[res.perm.langKey], { cooldownKey: res.perm.langKey });
-      }
-      continue;
-    }
-
-    const typeId = stack.typeId;
-    try { ent.remove(); } catch {}
-    try { noteEyeGift(state, typeId); } catch {}
-
-    if (FOOD_VALUES[typeId]) {
-      if (state.meatStolen) {
-        state.meatStolen = false;
-        state.meters.relationship = clampMeter(state.meters.relationship + 1.5);
-        sayText(borya, "Okay, okay... I forgive you for taking my meat. Thanks for sharing!", {
-          cooldownKey: "forgive_meat"
-        });
-      } else {
-        say(borya, "hunger_thanks", { cooldownTicks: 60 });

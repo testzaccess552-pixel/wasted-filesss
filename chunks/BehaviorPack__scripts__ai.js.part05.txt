@@ -1,4 +1,27 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+  const dim = borya.dimension;
+  const bx = Math.floor(pos.x);
+  const by = Math.floor(pos.y);
+  const bz = Math.floor(pos.z);
+  const cell = { x: bx, y: by, z: bz };
+
+  let target;
+  try { target = dim.getBlock(cell); } catch { return placementFail("getblock-threw", typeId); }
+  if (!target) return placementFail("no-target", typeId);
+  if (!isReplaceableBlock(target)) return placementFail("not-replaceable", typeId);
+
+  if (requireSupport) {
+    let support;
+    try { support = dim.getBlock({ x: bx, y: by - 1, z: bz }); } catch { support = undefined; }
+    if (!support || !support.isSolid) return placementFail("no-support", typeId);
+  }
+
+  const center = { x: bx + 0.5, y: by + 0.5, z: bz + 0.5 };
+  if (dist(borya.location, center) > 3.8) return placementFail("reach", typeId);
+
+  // AABB self-overlap: Borya is 0.6 x 1.75.
+  const loc = borya.location;
+  const dx = loc.x - center.x;
   const dz = loc.z - center.z;
   const yOverlap = loc.y < by + 1 && loc.y + 1.75 > by;
   if (Math.abs(dx) < 0.8 && Math.abs(dz) < 0.8 && yOverlap) return placementFail("self-overlap", typeId);
@@ -226,26 +249,3 @@ function stepFinderInJob(finder, budget = 64, maxExpansions = 320) {
   while (!path && guard < 5 && !finder.exhausted) {
     path = finder.step(budget);
     guard += 1;
-  }
-  return path;
-}
-
-function posKey(pos) {
-  return `${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`;
-}
-
-/**
- * Walks Borya to a position where he can physically touch `targetPos`.
- * Uses straight steering when the target is visible and the A* service when
- * something is in the way. Returns true when the target is within reach.
- */
-export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
-  if (!borya || !borya.isValid || !targetPos) return false;
-  const dim = borya.dimension;
-  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
-  const d = dist(borya.location, center);
-  if (d <= REACH_HARD) {
-    clearPath();
-    return true;
-  }
-

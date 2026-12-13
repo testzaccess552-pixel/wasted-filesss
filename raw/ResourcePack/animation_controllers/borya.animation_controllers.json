@@ -41,7 +41,6 @@
         "breaking": {
           "blend_transition": 0.05,
           "animations": [
-            "look_at_target",
             "break"
           ],
           "transitions": [
@@ -53,7 +52,6 @@
         "placing": {
           "blend_transition": 0.05,
           "animations": [
-            "look_at_target",
             "place"
           ],
           "transitions": [
@@ -65,7 +63,6 @@
         "using": {
           "blend_transition": 0.05,
           "animations": [
-            "look_at_target",
             "use"
           ],
           "transitions": [
@@ -76,7 +73,6 @@
         },
         "sitting": {
           "animations": [
-            "look_at_target",
             "sit"
           ],
           "transitions": [
@@ -109,7 +105,8 @@
             {
               "default": "query.property('borya:expression') != 1"
             }
-          ]
+          ],
+          "blend_transition": 0.1
         },
         "expression_happy": {
           "animations": [
@@ -119,7 +116,8 @@
             {
               "default": "query.property('borya:expression') != 2"
             }
-          ]
+          ],
+          "blend_transition": 0.1
         },
         "expression_angry": {
           "animations": [
@@ -129,7 +127,8 @@
             {
               "default": "query.property('borya:expression') != 3"
             }
-          ]
+          ],
+          "blend_transition": 0.1
         },
         "expression_sleepy": {
           "animations": [
@@ -139,7 +138,8 @@
             {
               "default": "query.property('borya:expression') != 4"
             }
-          ]
+          ],
+          "blend_transition": 0.1
         },
         "expression_curious": {
           "animations": [
@@ -149,7 +149,8 @@
             {
               "default": "query.property('borya:expression') != 5"
             }
-          ]
+          ],
+          "blend_transition": 0.1
         }
       }
     }

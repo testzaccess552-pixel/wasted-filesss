@@ -219,7 +219,8 @@
       "borya:set_manual": {
         "remove": {
           "component_groups": [
-            "borya:ai_follow"
+            "borya:ai_follow",
+            "borya:ai_command"
           ]
         },
         "add": {
@@ -248,4 +249,3 @@
         "add": {
           "component_groups": [
             "borya:pose_standing",
-            "borya:ai_free"

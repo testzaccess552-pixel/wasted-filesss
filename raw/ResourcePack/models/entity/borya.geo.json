@@ -24,17 +24,8 @@
           ]
         },
         {
-          "name": "waist",
-          "parent": "root",
-          "pivot": [
-            0.0,
-            12.0,
-            0.0
-          ]
-        },
-        {
           "name": "body",
-          "parent": "waist",
+          "parent": "root",
           "pivot": [
             0.0,
             24.0,
@@ -485,7 +476,7 @@
         },
         {
           "name": "rightLeg",
-          "parent": "waist",
+          "parent": "body",
           "pivot": [
             -1.9,
             12.0,
@@ -529,7 +520,7 @@
         },
         {
           "name": "leftLeg",
-          "parent": "waist",
+          "parent": "body",
           "pivot": [
             1.9,
             12.0,

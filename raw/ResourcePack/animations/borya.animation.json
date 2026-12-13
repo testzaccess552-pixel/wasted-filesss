@@ -340,8 +340,8 @@
       "bones": {
         "head": {
           "rotation": [
-            "-query.property('borya:look_pitch')",
-            "query.property('borya:look_yaw')",
+            "math.clamp(-query.property('borya:look_pitch'), -6.0, 6.0)",
+            "math.clamp(query.property('borya:look_yaw'), -10.0, 10.0)",
             0.0
           ]
         }

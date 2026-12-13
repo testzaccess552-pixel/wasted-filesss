@@ -191,6 +191,28 @@ function equipToolForTask(borya, state, kind) {
  * way. `opts.onBreak` performs the real break and the rewards.
  * Returns true on the tick the block actually breaks.
  */
+/**
+ * Turns Borya toward a block centre. Uses Entity.lookAt when the API supports
+ * it, otherwise falls back to a direct yaw. Returns false only when both fail.
+ */
+function faceTarget(borya, targetPos) {
+  if (!borya || !borya.isValid || !targetPos) return false;
+  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  try {
+    borya.lookAt(center);
+    return true;
+  } catch {}
+  try {
+    const loc = borya.location;
+    const yaw = (Math.atan2(-(center.x - loc.x), center.z - loc.z) * 180) / Math.PI;
+    borya.setRotation({ x: 0, y: yaw });
+    return true;
+  } catch (err) {
+    console.warn(`[Borya] could not face ${JSON.stringify(targetPos)}: ${err}`);
+    return false;
+  }
+}
+
 function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
   const swing = order.swing;
   const same = Boolean(
@@ -207,6 +229,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
     try { borya.triggerEvent('borya:set_manual'); } catch {}
     order.swing = { pos: { ...targetPos }, tick, count: 0, tool: held || state.gear.mainhand };
     if (held) showHeldItem(borya, held);
+    faceTarget(borya, targetPos);
     flashAction(borya, 1, SWING_INTERVAL + 1);
     playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
     return false;
@@ -226,26 +249,3 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
       return false;
     }
   } catch {}
-
-  if (tick - swing.tick < SWING_INTERVAL) return false;
-  swing.tick = tick;
-  swing.count += 1;
-  try { borya.lookAt({ x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 }); } catch {}
-  flashAction(borya, 1, SWING_INTERVAL + 1);
-  playSwingFeedback(borya, targetPos, opts.sound || "dig.stone", opts.pitch ?? 1.0);
-
-  // Issue 7: number of swings scales with block hardness and the equipped tool.
-  let needed = opts.swings || SWINGS_TO_BREAK;
-  if (opts.hardness && opts.hardness > 0) {
-    const toolSpeed = getToolSpeedMultiplier(swing.tool);
-    const ticksRequired = Math.max(4, Math.ceil((opts.hardness * 30) / toolSpeed));
-    needed = Math.max(2, Math.ceil(ticksRequired / SWING_INTERVAL));
-  }
-  if (swing.count < needed) return false;
-  order.swing = null;
-  if (typeof opts.onBreak === "function") opts.onBreak();
-  return true;
-}
-
-/**
- * Breaks a blocking block in front of Borya so he can squeeze through.

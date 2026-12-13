@@ -1,4 +1,28 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+    }
+    order.stage = "craft";
+    order.actionTick = tick;
+    return;
+  }
+
+  if (order.stage === "craft") {
+    if (tick - order.actionTick < 15) return;
+    const owner = order.source === "gift" ? getOwnerPlayer(state) : null;
+    const ok = craftGoalAtTable(borya, state, order.itemId, owner);
+    if (ok) {
+      if (order.source === "gift") state.lastCraftGiftTick = tick;
+      say(borya, order.source === "gift" ? "craft_gift_player" : "crafted_item", {
+        vars: { item: formatItemName(order.itemId) },
+        cooldownTicks: 300
+      });
+    } else {
+      say(borya, "craft_table_fail", { cooldownTicks: 300 });
+    }
+    order.stage = "break";
+    order.actionTick = tick;
+    order.breakSwings = 0;
+    return;
+  }
 
   if (order.stage === "break") {
     // Physically break the table with repeated swings, then take it back.
@@ -225,27 +249,3 @@ function stepActiveOrder(borya, state, tick) {
     state.task = "go_mining";
     const mineDeadline = order.durationTicks || 2400;
     if (tick - order.startedTick >= mineDeadline) {
-      beginDelivery(borya, state, order, tick, "go_mining");
-      return;
-    }
-    const pickTier = getPickaxeTierLimit(state);
-
-    let targetPos = order.targetPos;
-    if (targetPos) {
-      try {
-        const cur = dim.getBlock(targetPos);
-        const ore = cur ? ORE_BLOCKS[cur.typeId] : null;
-        if (!ore || ore.tier > pickTier) targetPos = null;
-      } catch {
-        targetPos = null;
-      }
-    }
-    if (!targetPos) {
-      if (order.lastScanTick && tick - order.lastScanTick < 10) return;
-      order.lastScanTick = tick;
-      const found = findNearestBlock(dim, loc, 4, 8, b => {
-        const ore = ORE_BLOCKS[b.typeId];
-        return ore && ore.tier <= pickTier;
-      });
-      if (!found) {
-        if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }

@@ -3,8 +3,8 @@
     {
       "path": "BehaviorPack/entities/borya.behavior.json",
       "kind": "text",
-      "bytes": 16933,
-      "lines": 702,
+      "bytes": 16965,
+      "lines": 703,
       "raw": "raw/BehaviorPack/entities/borya.behavior.json",
       "chunks": [
         "chunks/BehaviorPack__entities__borya.behavior.json.part01.txt",
@@ -71,8 +71,8 @@
     {
       "path": "BehaviorPack/scripts/ai.js",
       "kind": "text",
-      "bytes": 116182,
-      "lines": 3325,
+      "bytes": 117046,
+      "lines": 3369,
       "raw": "raw/BehaviorPack/scripts/ai.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ai.js.part01.txt",
@@ -175,8 +175,8 @@
     {
       "path": "ResourcePack/animation_controllers/borya.animation_controllers.json",
       "kind": "text",
-      "bytes": 4051,
-      "lines": 157,
+      "bytes": 4106,
+      "lines": 158,
       "raw": "raw/ResourcePack/animation_controllers/borya.animation_controllers.json",
       "chunks": [
         "chunks/ResourcePack__animation_controllers__borya.animation_controllers.json.part01.txt"
@@ -185,7 +185,7 @@
     {
       "path": "ResourcePack/animations/borya.animation.json",
       "kind": "text",
-      "bytes": 9859,
+      "bytes": 9907,
       "lines": 499,
       "raw": "raw/ResourcePack/animations/borya.animation.json",
       "chunks": [
@@ -206,7 +206,7 @@
     {
       "path": "ResourcePack/entity/borya.entity.json",
       "kind": "text",
-      "bytes": 3070,
+      "bytes": 3081,
       "lines": 87,
       "raw": "raw/ResourcePack/entity/borya.entity.json",
       "chunks": [
@@ -226,8 +226,8 @@
     {
       "path": "ResourcePack/models/entity/borya.geo.json",
       "kind": "text",
-      "bytes": 14615,
-      "lines": 736,
+      "bytes": 14452,
+      "lines": 727,
       "raw": "raw/ResourcePack/models/entity/borya.geo.json",
       "chunks": [
         "chunks/ResourcePack__models__entity__borya.geo.json.part01.txt",

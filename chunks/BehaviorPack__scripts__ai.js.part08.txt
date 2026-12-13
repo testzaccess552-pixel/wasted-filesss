@@ -1,4 +1,28 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+          tag: res.perm.tag,
+          vars: res.perm.vars,
+          mad: false,
+          cooldownTicks: 80
+        });
+      } else if (res.perm?.langKey && LANG[res.perm.langKey]) {
+        sayText(borya, LANG[res.perm.langKey], { cooldownKey: res.perm.langKey });
+      }
+      continue;
+    }
+
+    const typeId = stack.typeId;
+    try { ent.remove(); } catch {}
+    try { noteEyeGift(state, typeId); } catch {}
+
+    if (FOOD_VALUES[typeId]) {
+      if (state.meatStolen) {
+        state.meatStolen = false;
+        state.meters.relationship = clampMeter(state.meters.relationship + 1.5);
+        sayText(borya, "Okay, okay... I forgive you for taking my meat. Thanks for sharing!", {
+          cooldownKey: "forgive_meat"
+        });
+      } else {
+        say(borya, "hunger_thanks", { cooldownTicks: 60 });
       }
       if (state.meters.hunger < 8.5) {
         feedBoryaFromBag(borya, state);
@@ -225,27 +249,3 @@ function stepCraftingOrder(borya, state, order, tick) {
         playSwingFeedback(borya, order.tablePos, "random.wood_click", 1.0);
       }
       return;
-    }
-    order.stage = "craft";
-    order.actionTick = tick;
-    return;
-  }
-
-  if (order.stage === "craft") {
-    if (tick - order.actionTick < 15) return;
-    const owner = order.source === "gift" ? getOwnerPlayer(state) : null;
-    const ok = craftGoalAtTable(borya, state, order.itemId, owner);
-    if (ok) {
-      if (order.source === "gift") state.lastCraftGiftTick = tick;
-      say(borya, order.source === "gift" ? "craft_gift_player" : "crafted_item", {
-        vars: { item: formatItemName(order.itemId) },
-        cooldownTicks: 300
-      });
-    } else {
-      say(borya, "craft_table_fail", { cooldownTicks: 300 });
-    }
-    order.stage = "break";
-    order.actionTick = tick;
-    order.breakSwings = 0;
-    return;
-  }
