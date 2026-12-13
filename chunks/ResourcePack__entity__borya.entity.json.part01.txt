@@ -72,7 +72,7 @@
           "holding_controller",
           "attack_controller",
           {
-            "look_at_target_controller": "!query.is_sleeping"
+            "look_at_target_controller": "!query.is_sleeping && query.property('borya:busy') == 0"
           },
           "riding_controller",
           "eyes",

@@ -383,9 +383,9 @@ export function mountSeat(borya, state) {
       seat = borya.dimension.spawnEntity(SEAT_ID, borya.location);
       state.seatEntityId = seat.id;
     }
-    // ponytail: -1.0 is a starting guess; tune in game so Borya sits on the ground.
+    // ponytail: -0.8 tuned from the first in-game test; adjust if Borya still floats or sinks.
     try {
-      seat.teleport({ x: borya.location.x, y: borya.location.y - 1.0, z: borya.location.z });
+      seat.teleport({ x: borya.location.x, y: borya.location.y - 0.8, z: borya.location.z });
     } catch {}
     borya.runCommand(`ride @s start_riding @e[type=borya:seat,c=1]`);
     saveState();
@@ -1219,16 +1219,11 @@ function setActionProperty(borya, value) {
   try { borya.setProperty("borya:action", value); } catch {}
 }
 
-const SWING_TICKS = 6;
-// Native swing layered on the custom one. Flip to false if it double-swings in game.
-const NATIVE_SWING = true;
+const SWING_TICKS = 8;
 function flashAction(borya, value, ticks = SWING_TICKS) {
   const token = (actionTokens.get(borya.id) || 0) + 1;
   actionTokens.set(borya.id, token);
   setActionProperty(borya, value);
-  if (NATIVE_SWING && value === 1) {
-    try { borya.playAnimation("animation.humanoid.attack.rotations", { blendOutTime: 0.15 }); } catch {}
-  }
   system.runTimeout(() => {
     if (actionTokens.get(borya.id) !== token) return;
     try {
@@ -1374,6 +1369,7 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
   // Fast path: the target is visible, so walk straight at it.
   if (hasLineOfSight(dim, borya.location, center)) {
     clearPath();
+    faceTarget(borya, targetPos);
     trackStuck(borya, state, tick, center);
     steerToward(borya, center, speed);
     return false;
@@ -1403,6 +1399,10 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
         clearPath();
         trackStuck(borya, state, tick, center);
         steerToward(borya, center, speed);
+      } else {
+        // Path still computing: keep facing and nudging toward the target.
+        faceTarget(borya, targetPos);
+        steerToward(borya, center, speed);
       }
       return false;
     }
@@ -1420,6 +1420,7 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
     return false;
   }
   trackStuck(borya, state, tick, center);
+  faceTarget(borya, targetPos);
   steerToward(borya, waypoint, speed);
   return false;
 }
@@ -3058,12 +3059,12 @@ function setPropertySafe(entity, key, value) {
 }
 
 // Crouch route: true = native sneaking controller only, false = custom borya:crouch animation.
-// Flip to false if query.is_sneaking does not follow the JS flag in game.
-const NATIVE_CROUCH = true;
+// Native sneaking is a player animation (body "0.5 - this", legs [0,-3.1,3.9]); it does not fit a mob rig.
+const NATIVE_CROUCH = false;
 
 let expressionHold = 0;
 
-export function setExpression(borya, value, ticks = 40) {
+export function setExpression(borya, value, ticks = 200) {
   vibeState.expression = value;
   setPropertySafe(borya, "borya:expression", value);
   expressionHold = ticks;
@@ -3084,16 +3085,16 @@ export function tickAmbience(borya, state, tick) {
   const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping || sitting;
 
   // --- stance -----------------------------------------------------------
+  // Random ambient crouch only drives the custom animation; isSneaking is reserved for owner-sneak follow.
   if (!busy && tick >= vibeState.crouchUntil && Math.random() < 0.12) {
     vibeState.crouchUntil = tick + 30 + Math.floor(Math.random() * 40);
   }
   const crouching = !busy && tick < vibeState.crouchUntil;
   state.crouching = crouching;
-  try { borya.isSneaking = crouching; } catch {}
-  // Native crouch: isSneaking is writable for any entity. Custom borya:crouch is the fallback.
+  // Crouch: property drives animation.borya.crouch (native route via isSneaking is off by default).
   const nativeCrouch = Boolean(!busy && owner && owner.isValid && owner.isSneaking && state.mode === "follow");
   if (nativeCrouch) { try { borya.isSneaking = true; } catch {} }
-  const crouchProp = NATIVE_CROUCH ? 0 : (nativeCrouch ? 1 : 0);
+  const crouchProp = NATIVE_CROUCH ? 0 : (nativeCrouch || crouching ? 1 : 0);
   setPropertySafe(borya, "borya:crouch", crouchProp);
 
   // --- expression -------------------------------------------------------
@@ -3114,6 +3115,8 @@ export function tickAmbience(borya, state, tick) {
   }
 
   vibeState.expression = expr;
+  // Emblem follows the real anger (or a held angry expression), not the transient expression recompute.
+  setPropertySafe(borya, "borya:emblem", isAngry(state, tick) || expr === EXPRESSION_ANGRY ? 1 : 0);
   state.expression = expr;
   setPropertySafe(borya, "borya:expression", expr);
 }
@@ -3180,6 +3183,8 @@ export function tickBoryaSlow(tick) {
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
   maybeEyeComment(borya, state, tick);
+  // Gates the native look_at_target controller so faceTarget/lookAt survive while Borya works.
+  setPropertySafe(borya, "borya:busy", state.activeOrder ? 1 : 0);
   reconcileSeat(borya, state);
   if (tick % 100 === 0) sweepOrphanSeats(state);
 

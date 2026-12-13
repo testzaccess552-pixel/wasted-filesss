@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+    trackStuck(borya, state, tick, target);
     steerToward(borya, target, SCRIPT_COMMAND_SPEED);
     return;
   }
@@ -248,4 +249,3 @@ export function tickBoryaMove(tick) {
   if (!borya) return;
   processEyeTransition(borya, state, tick);
 
-  if (state.activeOrder) {

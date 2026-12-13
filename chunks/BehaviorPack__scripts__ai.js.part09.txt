@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+  else {
     try { borya.dimension.spawnItem(new ItemStack("minecraft:crafting_table", 1), borya.location); } catch {}
   }
   refreshBagSummary(borya, state);
@@ -248,4 +249,3 @@ function stepActiveOrder(borya, state, tick) {
       say(borya, "home_done");
       return;
     }
-    trackStuck(borya, state, tick, target);

@@ -1,4 +1,9 @@
-# BehaviorPack/scripts/ai.js lines 3251-3380
+# BehaviorPack/scripts/ai.js lines 3251-3385
+    state.fainted = true;
+    state.sleeping = false;
+    state.activeOrder = null;
+    state.task = "faint";
+    state.faintStartTick = 0;
     syncBoryaBehavior(borya, state);
     say(borya, "faint_fall", { cooldownTicks: 120 });
     if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.faint"] || "Borya fainted, he needs rest."));

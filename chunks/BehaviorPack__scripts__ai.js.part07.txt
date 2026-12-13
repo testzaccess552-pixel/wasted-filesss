@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+      taken[id] = (taken[id] || 0) + take;
     }
   }
   return taken;
@@ -248,4 +249,3 @@ export function awardMineXp(borya, state, amount) {
     });
   }
   saveState();
-}

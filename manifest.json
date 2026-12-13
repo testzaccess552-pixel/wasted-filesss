@@ -3,8 +3,8 @@
     {
       "path": "BehaviorPack/entities/borya.behavior.json",
       "kind": "text",
-      "bytes": 16121,
-      "lines": 670,
+      "bytes": 16477,
+      "lines": 688,
       "raw": "raw/BehaviorPack/entities/borya.behavior.json",
       "chunks": [
         "chunks/BehaviorPack__entities__borya.behavior.json.part01.txt",
@@ -81,8 +81,8 @@
     {
       "path": "BehaviorPack/scripts/ai.js",
       "kind": "text",
-      "bytes": 117407,
-      "lines": 3380,
+      "bytes": 117878,
+      "lines": 3385,
       "raw": "raw/BehaviorPack/scripts/ai.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ai.js.part01.txt",
@@ -185,8 +185,8 @@
     {
       "path": "ResourcePack/animation_controllers/borya.animation_controllers.json",
       "kind": "text",
-      "bytes": 2895,
-      "lines": 112,
+      "bytes": 3719,
+      "lines": 139,
       "raw": "raw/ResourcePack/animation_controllers/borya.animation_controllers.json",
       "chunks": [
         "chunks/ResourcePack__animation_controllers__borya.animation_controllers.json.part01.txt"
@@ -195,7 +195,7 @@
     {
       "path": "ResourcePack/animations/borya.animation.json",
       "kind": "text",
-      "bytes": 4097,
+      "bytes": 4085,
       "lines": 224,
       "raw": "raw/ResourcePack/animations/borya.animation.json",
       "chunks": [
@@ -205,7 +205,7 @@
     {
       "path": "ResourcePack/entity/borya.entity.json",
       "kind": "text",
-      "bytes": 3813,
+      "bytes": 3850,
       "lines": 94,
       "raw": "raw/ResourcePack/entity/borya.entity.json",
       "chunks": [
@@ -235,8 +235,8 @@
     {
       "path": "ResourcePack/models/entity/borya.geo.json",
       "kind": "text",
-      "bytes": 14063,
-      "lines": 702,
+      "bytes": 14199,
+      "lines": 709,
       "raw": "raw/ResourcePack/models/entity/borya.geo.json",
       "chunks": [
         "chunks/ResourcePack__models__entity__borya.geo.json.part01.txt",
@@ -417,7 +417,7 @@
     {
       "path": "ResourcePack/textures/entity/borya.png",
       "kind": "image",
-      "bytes": 1019,
+      "bytes": 1037,
       "lines": null,
       "raw": "raw/ResourcePack/textures/entity/borya.png",
       "chunks": []
@@ -425,7 +425,7 @@
     {
       "path": "ResourcePack/textures/entity/borya2.png",
       "kind": "image",
-      "bytes": 1523,
+      "bytes": 1541,
       "lines": null,
       "raw": "raw/ResourcePack/textures/entity/borya2.png",
       "chunks": []

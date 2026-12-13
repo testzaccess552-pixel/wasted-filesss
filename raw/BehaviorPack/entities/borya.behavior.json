@@ -41,6 +41,24 @@
           ],
           "default": 0,
           "client_sync": true
+        },
+        "borya:busy": {
+          "type": "int",
+          "range": [
+            0,
+            1
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "borya:emblem": {
+          "type": "int",
+          "range": [
+            0,
+            1
+          ],
+          "default": 0,
+          "client_sync": true
         }
       }
     },

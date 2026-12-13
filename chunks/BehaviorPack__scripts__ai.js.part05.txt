@@ -220,16 +220,11 @@ function setActionProperty(borya, value) {
   try { borya.setProperty("borya:action", value); } catch {}
 }
 
-const SWING_TICKS = 6;
-// Native swing layered on the custom one. Flip to false if it double-swings in game.
-const NATIVE_SWING = true;
+const SWING_TICKS = 8;
 function flashAction(borya, value, ticks = SWING_TICKS) {
   const token = (actionTokens.get(borya.id) || 0) + 1;
   actionTokens.set(borya.id, token);
   setActionProperty(borya, value);
-  if (NATIVE_SWING && value === 1) {
-    try { borya.playAnimation("animation.humanoid.attack.rotations", { blendOutTime: 0.15 }); } catch {}
-  }
   system.runTimeout(() => {
     if (actionTokens.get(borya.id) !== token) return;
     try {
@@ -249,3 +244,8 @@ function showHeldItem(borya, itemId) {
     try { borya.runCommand(`replaceitem entity @s slot.weapon.mainhand 0 ${itemId} 1`); } catch {}
   }
 }
+
+/**
+ * Builds a visible step beside Borya toward an out-of-reach target. Never
+ * teleports or levitates him; he must walk/jump onto the placed block.
+ */

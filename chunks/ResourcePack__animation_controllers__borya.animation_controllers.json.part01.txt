@@ -1,4 +1,4 @@
-# ResourcePack/animation_controllers/borya.animation_controllers.json lines 1-112
+# ResourcePack/animation_controllers/borya.animation_controllers.json lines 1-139
 {
   "format_version": "1.10.0",
   "animation_controllers": {
@@ -8,13 +8,13 @@
         "default": {
           "transitions": [
             {
-              "sleeping": "query.is_sleeping || query.variant == 2 || query.variant == 3"
-            },
-            {
               "swinging": "query.property('borya:action') > 0"
             },
             {
               "crouch": "query.property('borya:crouch') == 1"
+            },
+            {
+              "sleeping": "query.is_sleeping || query.variant == 2 || query.variant == 3"
             },
             {
               "expression_happy": "query.property('borya:expression') == 2"
@@ -48,6 +48,9 @@
           ],
           "transitions": [
             {
+              "swinging": "query.property('borya:action') > 0"
+            },
+            {
               "default": "query.property('borya:crouch') == 0"
             }
           ]
@@ -70,6 +73,12 @@
           ],
           "transitions": [
             {
+              "swinging": "query.property('borya:action') > 0"
+            },
+            {
+              "crouch": "query.property('borya:crouch') == 1"
+            },
+            {
               "default": "query.property('borya:expression') != 2"
             }
           ]
@@ -80,6 +89,12 @@
             "expression_angry"
           ],
           "transitions": [
+            {
+              "swinging": "query.property('borya:action') > 0"
+            },
+            {
+              "crouch": "query.property('borya:crouch') == 1"
+            },
             {
               "default": "query.property('borya:expression') != 3"
             }
@@ -92,6 +107,12 @@
           ],
           "transitions": [
             {
+              "swinging": "query.property('borya:action') > 0"
+            },
+            {
+              "crouch": "query.property('borya:crouch') == 1"
+            },
+            {
               "default": "query.property('borya:expression') != 4"
             }
           ]
@@ -102,6 +123,12 @@
             "expression_curious"
           ],
           "transitions": [
+            {
+              "swinging": "query.property('borya:action') > 0"
+            },
+            {
+              "crouch": "query.property('borya:crouch') == 1"
+            },
             {
               "default": "query.property('borya:expression') != 5"
             }

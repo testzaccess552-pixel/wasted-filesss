@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+      const dx = m.location.x - borya.location.x;
       const dz = m.location.z - borya.location.z;
       const d = Math.hypot(dx, dz) || 1;
       if ((view.x * dx + view.z * dz) / d > 0.5) return m;
@@ -248,4 +249,3 @@ function scanUndergroundEnvironment(borya, state, owner, tick) {
       }
     } catch {}
   }
-

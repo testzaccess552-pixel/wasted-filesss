@@ -1,9 +1,4 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
-
-/**
- * Builds a visible step beside Borya toward an out-of-reach target. Never
- * teleports or levitates him; he must walk/jump onto the placed block.
- */
 function tryBuildReachStep(borya, state, targetPos, tick) {
   if (state.fainted || state.sleeping) return false;
   if (tick - stuckTracker.lastPillarTick < 12) return false;
@@ -125,6 +120,7 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
   // Fast path: the target is visible, so walk straight at it.
   if (hasLineOfSight(dim, borya.location, center)) {
     clearPath();
+    faceTarget(borya, targetPos);
     trackStuck(borya, state, tick, center);
     steerToward(borya, center, speed);
     return false;
@@ -154,6 +150,10 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
         clearPath();
         trackStuck(borya, state, tick, center);
         steerToward(borya, center, speed);
+      } else {
+        // Path still computing: keep facing and nudging toward the target.
+        faceTarget(borya, targetPos);
+        steerToward(borya, center, speed);
       }
       return false;
     }
@@ -171,6 +171,7 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
     return false;
   }
   trackStuck(borya, state, tick, center);
+  faceTarget(borya, targetPos);
   steerToward(borya, waypoint, speed);
   return false;
 }
@@ -248,4 +249,3 @@ function takeLootFromBag(borya, loot) {
         container.setItem(i, it);
       }
       remaining -= take;
-      taken[id] = (taken[id] || 0) + take;

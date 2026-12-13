@@ -134,9 +134,9 @@ export function mountSeat(borya, state) {
       seat = borya.dimension.spawnEntity(SEAT_ID, borya.location);
       state.seatEntityId = seat.id;
     }
-    // ponytail: -1.0 is a starting guess; tune in game so Borya sits on the ground.
+    // ponytail: -0.8 tuned from the first in-game test; adjust if Borya still floats or sinks.
     try {
-      seat.teleport({ x: borya.location.x, y: borya.location.y - 1.0, z: borya.location.z });
+      seat.teleport({ x: borya.location.x, y: borya.location.y - 0.8, z: borya.location.z });
     } catch {}
     borya.runCommand(`ride @s start_riding @e[type=borya:seat,c=1]`);
     saveState();
