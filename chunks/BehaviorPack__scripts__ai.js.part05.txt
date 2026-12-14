@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+      const rot = borya.getRotation();
+      const rad = (rot.y * Math.PI) / 180;
+      dx = -Math.sin(rad);
+      dz = Math.cos(rad);
+      len = 1;
+    } catch {
+      dx = 0;
+      dz = 1;
+      len = 1;
+    }
+  }
+  const nx = dx / len;
+  const nz = dz / len;
+  const bx = Math.floor(loc.x);
+  const by = Math.floor(loc.y + 0.1);
+  const bz = Math.floor(loc.z);
+
+  const candidates = [];
+  for (const ahead of [1.0, 0.6]) {
     const fx = Math.floor(loc.x + nx * ahead);
     const fz = Math.floor(loc.z + nz * ahead);
     candidates.push({ x: fx, y: by, z: fz });
@@ -230,22 +249,3 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
       : null;
   const consumeItemFn = (tid, dryRun = false) => {
     if (container) {
-      for (let i = 0; i < container.size; i++) {
-        const it = container.getItem(i);
-        if (!it || it.typeId !== tid) continue;
-        if (dryRun) return true;
-        if (it.amount <= 1) container.setItem(i, undefined);
-        else { it.amount -= 1; container.setItem(i, it); }
-        refreshBagSummary(borya, state);
-        return true;
-      }
-    }
-    const slot = gearSlotOf(tid);
-    if (slot) {
-      if (dryRun) return true;
-      state.gear[slot] = undefined;
-      try { syncEquipmentVisual(borya, state); } catch {}
-      return true;
-    }
-    return false;
-  };

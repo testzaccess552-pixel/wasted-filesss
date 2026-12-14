@@ -7,7 +7,7 @@
     "version": [
       1,
       0,
-      38
+      39
     ],
     "min_engine_version": [
       1,
@@ -23,7 +23,7 @@
       "version": [
         1,
         0,
-        38
+        39
       ]
     },
     {
@@ -34,7 +34,7 @@
       "version": [
         1,
         0,
-        38
+        39
       ],
       "entry": "scripts/main.js"
     }
@@ -53,7 +53,7 @@
       "version": [
         1,
         0,
-        38
+        39
       ]
     }
   ]

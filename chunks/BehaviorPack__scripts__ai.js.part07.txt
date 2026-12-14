@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
+  if (!borya || !borya.isValid || !targetPos) return false;
+  speed = crouchSpeed(state, speed);
+  const dim = borya.dimension;
+  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  const d = dist(borya.location, center);
+  if (d <= REACH_HARD) {
+    clearPath();
+    faceTarget(borya, targetPos);
+    return true;
+  }
+
+  // Fast path: the target is visible, so walk straight at it.
+  if (hasLineOfSight(dim, borya.location, center)) {
+    clearPath();
+    faceTarget(borya, targetPos);
+    trackStuck(borya, state, tick, center);
+    steerToward(borya, center, speed);
+    return false;
   }
 
   const key = posKey(targetPos);
@@ -230,22 +249,3 @@ export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
   } catch {}
   const canJump = grounded && vel.y < 0.08;
 
-  let shouldJump = false;
-  let obstacleAhead = false;
-  let wallAhead = false;
-  let gapAhead = false;
-  let gapDeep = false;
-  const tick = system.currentTick;
-
-  try {
-    // Probe the ground in front of us (two samples catch step edges reliably).
-    for (const ahead of [0.6, 1.15]) {
-      const fx = Math.floor(loc.x + nx * ahead);
-      const fz = Math.floor(loc.z + nz * ahead);
-      const foot = dim.getBlock({ x: fx, y: by, z: fz });
-      const lower = dim.getBlock({ x: fx, y: by + 1, z: fz });
-      const upper = dim.getBlock({ x: fx, y: by + 2, z: fz });
-      const floorBelow = dim.getBlock({ x: fx, y: by - 1, z: fz });
-      const floorFarBelow = dim.getBlock({ x: fx, y: by - 3, z: fz });
-
-      if (foot && foot.isSolid && !isPassable(foot)) {

@@ -262,6 +262,23 @@ function sanitiseLoadedState(s) {
   // AFK never survives a restart.
   s.afk = false;
 
+  // A stale owner (the dev-server bot, or an id that no longer exists) would
+  // re-capture Borya on every restart: drop it so getOwnerPlayer can pick the
+  // real nearby player on the very first tick.
+  const ownerName = typeof s.ownerName === "string" ? s.ownerName : "";
+  const ownerId = typeof s.ownerId === "string" ? s.ownerId : "";
+  let staleOwner = !ownerId || /bot/i.test(ownerName);
+  if (!staleOwner) {
+    try {
+      const online = world.getAllPlayers();
+      if (online.length > 0 && !online.some(p => p.id === ownerId)) staleOwner = true;
+    } catch {}
+  }
+  if (staleOwner) {
+    s.ownerId = null;
+    s.ownerName = null;
+  }
+
   if (s.pendingQuestion && typeof s.pendingQuestion === "object") {
     if (bad(s.pendingQuestion.createdTick)) s.pendingQuestion.createdTick = now;
   }

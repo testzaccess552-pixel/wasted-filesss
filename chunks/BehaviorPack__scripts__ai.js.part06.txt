@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
+      for (let i = 0; i < container.size; i++) {
+        const it = container.getItem(i);
+        if (!it || it.typeId !== tid) continue;
+        if (dryRun) return true;
+        if (it.amount <= 1) container.setItem(i, undefined);
+        else { it.amount -= 1; container.setItem(i, it); }
+        refreshBagSummary(borya, state);
+        return true;
+      }
+    }
+    const slot = gearSlotOf(tid);
+    if (slot) {
+      if (dryRun) return true;
+      state.gear[slot] = undefined;
+      try { syncEquipmentVisual(borya, state); } catch {}
+      return true;
+    }
+    return false;
+  };
   if (!consumeItemFn(typeId, true)) {
     return placementFail("no-item", typeId, `container=${container ? container.size : "null"} main=${state && state.gear ? state.gear.mainhand : "?"}`);
   }
@@ -230,22 +249,3 @@ function posKey(pos) {
  * Uses straight steering when the target is visible and the A* service when
  * something is in the way. Returns true when the target is within reach.
  */
-export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
-  if (!borya || !borya.isValid || !targetPos) return false;
-  speed = crouchSpeed(state, speed);
-  const dim = borya.dimension;
-  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
-  const d = dist(borya.location, center);
-  if (d <= REACH_HARD) {
-    clearPath();
-    faceTarget(borya, targetPos);
-    return true;
-  }
-
-  // Fast path: the target is visible, so walk straight at it.
-  if (hasLineOfSight(dim, borya.location, center)) {
-    clearPath();
-    faceTarget(borya, targetPos);
-    trackStuck(borya, state, tick, center);
-    steerToward(borya, center, speed);
-    return false;

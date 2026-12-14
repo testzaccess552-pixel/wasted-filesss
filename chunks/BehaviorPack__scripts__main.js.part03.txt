@@ -1,4 +1,19 @@
-# BehaviorPack/scripts/main.js lines 501-631
+# BehaviorPack/scripts/main.js lines 501-646
+        const armorDef = getBoryaArmorDefense(state);
+        if (armorDef > 0 && ev.damage > 0) {
+          const mitigated = ev.damage * Math.min(0.6, armorDef * 0.03);
+          hp.setCurrentValue(Math.min(hp.effectiveMax, hp.currentValue + mitigated));
+        }
+        if (hp.currentValue <= 2.0 && cause !== "void" && !state.fainted) {
+          hp.setCurrentValue(4.0);
+          state.fainted = true;
+          state.sleeping = false;
+          state.activeOrder = null;
+          state.task = "faint";
+          state.faintStartTick = 0;
+          syncBoryaBehavior(borya, state);
+          say(borya, "faint_fall", { mad: true, cooldownTicks: 100 });
+        }
       }
     } catch {}
     saveState();

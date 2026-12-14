@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 751-1000
+  return false;
+}
+
+function blockDropFor(typeId) {
+  if (ORE_BLOCKS[typeId]) return ORE_BLOCKS[typeId].drop;
+  if (LOG_ITEMS.has(typeId) || BUILDING_BLOCKS.has(typeId)) return typeId;
+  if (typeId === "minecraft:stone") return "minecraft:cobblestone";
+  if (typeId === "minecraft:grass_block") return "minecraft:dirt";
+  if (typeId.includes("_log")) return typeId;
+  return null;
+}
+
+function giveGathered(borya, state, typeId, amount) {
+  if (!typeId || amount <= 0) return;
+  try {
+    const container = getBoryaContainer(borya);
+    const stack = new ItemStack(typeId, amount);
+    if (container) {
+      const leftover = container.addItem(stack);
       if (leftover) {
         try { borya.dimension.spawnItem(leftover, borya.location); } catch {}
       }
@@ -230,22 +249,3 @@ function tryBreakAround(borya, state, tick, targetPos) {
   let len = Math.sqrt(dx * dx + dz * dz);
   if (len < 0.01) {
     try {
-      const rot = borya.getRotation();
-      const rad = (rot.y * Math.PI) / 180;
-      dx = -Math.sin(rad);
-      dz = Math.cos(rad);
-      len = 1;
-    } catch {
-      dx = 0;
-      dz = 1;
-      len = 1;
-    }
-  }
-  const nx = dx / len;
-  const nz = dz / len;
-  const bx = Math.floor(loc.x);
-  const by = Math.floor(loc.y + 0.1);
-  const bz = Math.floor(loc.z);
-
-  const candidates = [];
-  for (const ahead of [1.0, 0.6]) {

@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 501-750
+  try {
+    for (const dimId of DIMENSIONS) {
+      const dim = world.getDimension(dimId);
+      for (const seat of dim.getEntities({ type: SEAT_ID })) {
+        if (ownId && seat.id === ownId) continue;
+        try { seat.remove(); } catch {}
+      }
+    }
+  } catch {}
+}
+
+/**
+ * Keeps the seat in sync with the real state every slow tick: seated only in
+ * stay mode with no order, never while sleeping, fainted or in another mode.
+ */
+export function reconcileSeat(borya, state) {
+  if (!borya || !borya.isValid) return;
+  const wantSeat = state.mode === "sit" && !state.activeOrder &&
+                   !state.sleeping && !state.fainted;
   const riding = isRiding(borya);
   if (wantSeat && !riding) {
     if (state.seatEntityId) { unmountSeat(borya, state); }
@@ -230,22 +249,3 @@ function isBreakableByBorya(typeId) {
   if (typeId.includes("_log") || typeId.includes("_wood") || typeId.includes("leaves")) return true;
   if (typeId.includes("_ore") || typeId.includes("deepslate")) return true;
   if (typeId.includes("stone") || typeId.includes("_planks")) return true;
-  return false;
-}
-
-function blockDropFor(typeId) {
-  if (ORE_BLOCKS[typeId]) return ORE_BLOCKS[typeId].drop;
-  if (LOG_ITEMS.has(typeId) || BUILDING_BLOCKS.has(typeId)) return typeId;
-  if (typeId === "minecraft:stone") return "minecraft:cobblestone";
-  if (typeId === "minecraft:grass_block") return "minecraft:dirt";
-  if (typeId.includes("_log")) return typeId;
-  return null;
-}
-
-function giveGathered(borya, state, typeId, amount) {
-  if (!typeId || amount <= 0) return;
-  try {
-    const container = getBoryaContainer(borya);
-    const stack = new ItemStack(typeId, amount);
-    if (container) {
-      const leftover = container.addItem(stack);

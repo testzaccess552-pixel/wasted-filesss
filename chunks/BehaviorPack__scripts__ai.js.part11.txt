@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 2501-2750
+            if (container) container.addItem(new ItemStack(logId, 1));
+            else dim.spawnItem(new ItemStack(logId, 1), targetPos);
+            addLoot(order, logId, 1);
+            state.meters.energy = clampMeter(state.meters.energy - 0.12);
+            state.borya.playTicks += 40;
+            order.progress += 1;
+          }
+        } catch {}
+      }
+    });
+    if (!broke) return;
+    order.targetPos = null;
+
+    if (order.progress >= order.targetCount || tick - order.startedTick >= chopDeadline) {
+      beginDelivery(borya, state, order, tick, "chop_wood");
+    }
+    return;
+  }
+
   if (order.type === "go_mining") {
     if (state.tired) {
       if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
@@ -230,22 +249,3 @@ export function tickBoryaMove(tick) {
       lastPaceKey = "";
       lastSprintFlag = false;
     } else if (dOwner <= 10 && lastPaceKey !== "walk") {
-      lastPaceKey = "walk";
-      try { borya.triggerEvent("borya:set_speed_walk"); } catch {}
-    } else if (dOwner > 10 && dOwner <= 25 && lastPaceKey !== "jog") {
-      lastPaceKey = "jog";
-      try { borya.triggerEvent("borya:set_speed_jog"); } catch {}
-    }
-
-    // Issue 3: human-like sprint-jump rhythm across open ground while catching up.
-    if (wantSprint && dOwner >= 10 && dOwner <= 25 && tick - lastSprintHopTick >= 16) {
-      try {
-        const below = borya.dimension.getBlock({
-          x: Math.floor(borya.location.x),
-          y: Math.floor(borya.location.y - 0.1),
-          z: Math.floor(borya.location.z)
-        });
-        const head = borya.dimension.getBlock({
-          x: Math.floor(borya.location.x),
-          y: Math.floor(borya.location.y) + 2,
-          z: Math.floor(borya.location.z)

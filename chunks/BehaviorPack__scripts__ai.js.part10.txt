@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+      if (tick - (order.swingTick ?? order.actionTick) >= SWING_INTERVAL) {
+        order.swingTick = tick;
+        order.useCount = (order.useCount || 0) + 1;
+        showHeldItem(borya, "minecraft:crafting_table");
+        flashAction(borya, 3, SWING_TICKS);
+        playSwingFeedback(borya, order.tablePos, "random.wood_click", 1.0);
+      }
+      return;
+    }
+    order.stage = "craft";
+    order.actionTick = tick;
+    return;
+  }
+
+  if (order.stage === "craft") {
+    if (tick - order.actionTick < 15) return;
+    const owner = order.source === "gift" ? getOwnerPlayer(state) : null;
+    const ok = craftGoalAtTable(borya, state, order.itemId, owner);
+    if (ok) {
       if (order.source === "gift") state.lastCraftGiftTick = tick;
       say(borya, order.source === "gift" ? "craft_gift_player" : "crafted_item", {
         vars: { item: formatItemName(order.itemId) },
@@ -230,22 +249,3 @@ function stepActiveOrder(borya, state, tick) {
             blk.setType("minecraft:air");
             deductToolDurability(borya, state);
             const container = getBoryaContainer(borya);
-            if (container) container.addItem(new ItemStack(logId, 1));
-            else dim.spawnItem(new ItemStack(logId, 1), targetPos);
-            addLoot(order, logId, 1);
-            state.meters.energy = clampMeter(state.meters.energy - 0.12);
-            state.borya.playTicks += 40;
-            order.progress += 1;
-          }
-        } catch {}
-      }
-    });
-    if (!broke) return;
-    order.targetPos = null;
-
-    if (order.progress >= order.targetCount || tick - order.startedTick >= chopDeadline) {
-      beginDelivery(borya, state, order, tick, "chop_wood");
-    }
-    return;
-  }
-

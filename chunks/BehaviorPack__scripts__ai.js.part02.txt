@@ -77,28 +77,47 @@ export function findBoryaEntity(state) {
 export function getOwnerPlayer(state, borya = null) {
   const players = world.getAllPlayers();
   if (players.length === 0) return null;
-  if (state.ownerId) {
-    const match = players.find(p => p.id === state.ownerId);
-    if (match) return match;
-  }
-  // The recorded owner is gone: pick whoever is actually near Borya, never
-  // an arbitrary connected client (a bot that never moves would capture her).
+  const recorded = state.ownerId ? players.find(p => p.id === state.ownerId) : null;
   const ref = borya && borya.isValid ? borya : null;
-  if (!ref) return players[0];
+  if (!ref) return recorded || players[0];
+
+  let here, dim;
   try {
-    const dim = ref.dimension;
-    const here = ref.location;
-    const dist = p => {
+    dim = ref.dimension;
+    here = ref.location;
+  } catch {
+    return recorded || players[0];
+  }
+  const distanceTo = p => {
+    try {
       if (p.dimension.id !== dim.id) return Infinity;
       const l = p.location;
       return Math.hypot(l.x - here.x, l.y - here.y, l.z - here.z);
-    };
-    const ranked = players.map(p => ({ p, d: dist(p) })).sort((a, b) => a.d - b.d);
-    if (ranked.length > 1 && !isFinite(ranked[0].d) && isFinite(ranked[1].d)) return ranked[1].p;
-    return ranked[0].p;
-  } catch {
-    return players[0];
+    } catch {
+      return Infinity;
+    }
+  };
+
+  // 1. Same-dimension players, preferring the 128-block neighbourhood.
+  const sameDim = players
+    .map(p => ({ p, d: distanceTo(p) }))
+    .filter(e => isFinite(e.d));
+  const near = sameDim.filter(e => e.d <= 128);
+  const pool = near.length > 0 ? near : sameDim;
+  if (pool.length === 0) {
+    // 4. No one in Borya's dimension: keep the recorded owner if connected.
+    return recorded || players[0];
   }
+
+  // 2. The recorded owner wins only while genuinely close (64 blocks).
+  if (recorded) {
+    const rec = pool.find(e => e.p.id === recorded.id);
+    if (rec && rec.d <= 64) return recorded;
+  }
+
+  // 3. Otherwise the nearest player in the pool.
+  pool.sort((a, b) => a.d - b.d);
+  return pool[0].p;
 }
 
 export function playBoryaSound(borya, soundId) {
@@ -230,22 +249,3 @@ export function unmountSeat(borya, state) {
 /** Kills seats that lost their rider (slow-loop sweep). */
 export function sweepOrphanSeats(state) {
   const ownId = state && state.seatEntityId ? state.seatEntityId : null;
-  try {
-    for (const dimId of DIMENSIONS) {
-      const dim = world.getDimension(dimId);
-      for (const seat of dim.getEntities({ type: SEAT_ID })) {
-        if (ownId && seat.id === ownId) continue;
-        try { seat.remove(); } catch {}
-      }
-    }
-  } catch {}
-}
-
-/**
- * Keeps the seat in sync with the real state every slow tick: seated only in
- * stay mode with no order, never while sleeping, fainted or in another mode.
- */
-export function reconcileSeat(borya, state) {
-  if (!borya || !borya.isValid) return;
-  const wantSeat = state.mode === "sit" && !state.activeOrder &&
-                   !state.sleeping && !state.fainted;

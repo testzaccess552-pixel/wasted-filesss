@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+    }
+
+    const typeId = stack.typeId;
+    try { ent.remove(); } catch {}
+    try { noteEyeGift(state, typeId); } catch {}
+
+    if (FOOD_VALUES[typeId]) {
+      if (state.meatStolen) {
+        state.meatStolen = false;
+        state.meters.relationship = clampMeter(state.meters.relationship + 1.5);
+        sayText(borya, "Okay, okay... I forgive you for taking my meat. Thanks for sharing!", {
+          cooldownKey: "forgive_meat"
+        });
+      } else {
+        say(borya, "hunger_thanks", { cooldownTicks: 60 });
+      }
+      if (state.meters.hunger < 8.5) {
+        feedBoryaFromBag(borya, state);
+      }
       // Just handed over: eat it now instead of letting it sit in the bag.
       // One bite normally, two when starving, so a whole stack is never eaten.
       const maxBites = state.meters.hunger < 4 ? 2 : 1;
@@ -230,22 +249,3 @@ function stepCraftingOrder(borya, state, order, tick) {
     // A real crafting session takes time: 40-60 ticks of hand work.
     const useTicks = 50;
     if (tick - order.actionTick < useTicks) {
-      if (tick - (order.swingTick ?? order.actionTick) >= SWING_INTERVAL) {
-        order.swingTick = tick;
-        order.useCount = (order.useCount || 0) + 1;
-        showHeldItem(borya, "minecraft:crafting_table");
-        flashAction(borya, 3, SWING_TICKS);
-        playSwingFeedback(borya, order.tablePos, "random.wood_click", 1.0);
-      }
-      return;
-    }
-    order.stage = "craft";
-    order.actionTick = tick;
-    return;
-  }
-
-  if (order.stage === "craft") {
-    if (tick - order.actionTick < 15) return;
-    const owner = order.source === "gift" ? getOwnerPlayer(state) : null;
-    const ok = craftGoalAtTable(borya, state, order.itemId, owner);
-    if (ok) {

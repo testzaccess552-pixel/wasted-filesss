@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+      lastPaceKey = "walk";
+      try { borya.triggerEvent("borya:set_speed_walk"); } catch {}
+    } else if (dOwner > 10 && dOwner <= 25 && lastPaceKey !== "jog") {
+      lastPaceKey = "jog";
+      try { borya.triggerEvent("borya:set_speed_jog"); } catch {}
+    }
+
+    // Issue 3: human-like sprint-jump rhythm across open ground while catching up.
+    if (wantSprint && dOwner >= 10 && dOwner <= 25 && tick - lastSprintHopTick >= 16) {
+      try {
+        const below = borya.dimension.getBlock({
+          x: Math.floor(borya.location.x),
+          y: Math.floor(borya.location.y - 0.1),
+          z: Math.floor(borya.location.z)
+        });
+        const head = borya.dimension.getBlock({
+          x: Math.floor(borya.location.x),
+          y: Math.floor(borya.location.y) + 2,
+          z: Math.floor(borya.location.z)
         });
         if (below && below.isSolid && (!head || !head.isSolid)) {
           applyKnockback(borya, 0, 0, 0, 0.42);
@@ -230,22 +249,3 @@ function scanFrontHostile(borya, radius) {
 }
 
 export function evaluateEye(borya, state, tick) {
-  if (!borya || !borya.isValid) return;
-
-  const owner = getOwnerPlayer(state);
-  if (owner && owner.isValid) state.lastOwnerSeenTick = tick;
-  const health = (() => {
-    try {
-      const h = borya.getComponent(EntityComponentTypes.Health);
-      return h ? (h.currentValue / h.effectiveMax) : 1;
-    } catch { return 1; }
-  })();
-
-  let candidate = EYE_NORMAL;
-  let isEvent = false;
-
-  if (state.sleeping || state.fainted) {
-    candidate = EYE_CLOSED;
-  } else if (tick < state.eyeAngryUntil ||
-             (state.meters.relationship < 2 && tick >= state.eyeStarstruckUntil && tick >= state.eyeHappyUntil)) {
-    candidate = EYE_ANGRY;

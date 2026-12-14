@@ -326,28 +326,47 @@ export function findBoryaEntity(state) {
 export function getOwnerPlayer(state, borya = null) {
   const players = world.getAllPlayers();
   if (players.length === 0) return null;
-  if (state.ownerId) {
-    const match = players.find(p => p.id === state.ownerId);
-    if (match) return match;
-  }
-  // The recorded owner is gone: pick whoever is actually near Borya, never
-  // an arbitrary connected client (a bot that never moves would capture her).
+  const recorded = state.ownerId ? players.find(p => p.id === state.ownerId) : null;
   const ref = borya && borya.isValid ? borya : null;
-  if (!ref) return players[0];
+  if (!ref) return recorded || players[0];
+
+  let here, dim;
   try {
-    const dim = ref.dimension;
-    const here = ref.location;
-    const dist = p => {
+    dim = ref.dimension;
+    here = ref.location;
+  } catch {
+    return recorded || players[0];
+  }
+  const distanceTo = p => {
+    try {
       if (p.dimension.id !== dim.id) return Infinity;
       const l = p.location;
       return Math.hypot(l.x - here.x, l.y - here.y, l.z - here.z);
-    };
-    const ranked = players.map(p => ({ p, d: dist(p) })).sort((a, b) => a.d - b.d);
-    if (ranked.length > 1 && !isFinite(ranked[0].d) && isFinite(ranked[1].d)) return ranked[1].p;
-    return ranked[0].p;
-  } catch {
-    return players[0];
+    } catch {
+      return Infinity;
+    }
+  };
+
+  // 1. Same-dimension players, preferring the 128-block neighbourhood.
+  const sameDim = players
+    .map(p => ({ p, d: distanceTo(p) }))
+    .filter(e => isFinite(e.d));
+  const near = sameDim.filter(e => e.d <= 128);
+  const pool = near.length > 0 ? near : sameDim;
+  if (pool.length === 0) {
+    // 4. No one in Borya's dimension: keep the recorded owner if connected.
+    return recorded || players[0];
   }
+
+  // 2. The recorded owner wins only while genuinely close (64 blocks).
+  if (recorded) {
+    const rec = pool.find(e => e.p.id === recorded.id);
+    if (rec && rec.d <= 64) return recorded;
+  }
+
+  // 3. Otherwise the nearest player in the pool.
+  pool.sort((a, b) => a.d - b.d);
+  return pool[0].p;
 }
 
 export function playBoryaSound(borya, soundId) {
@@ -3062,8 +3081,8 @@ export function evaluateEye(borya, state, tick) {
 export function tickBoryaFast(tick) {
   const state = getState();
   if (state.leftForever) return;
-  const owner = getOwnerPlayer(state);
   const borya = findBoryaEntity(state);
+  const owner = getOwnerPlayer(state, borya);
 
   if (!borya) {
     if (owner && !state.spawnedOnce) {
@@ -3083,7 +3102,7 @@ export function tickBoryaFast(tick) {
   }
 
   // Phase 2: notice when the player stops moving for a while.
-  tickAfkWatch(borya, state, owner, tick);
+  tickAfkWatch(borya, state, tick);
 
   // Water rescue / fainting drowning
   try {
@@ -3300,7 +3319,7 @@ export function getExpression() {
  */
 export function tickAmbience(borya, state, tick) {
   if (!borya || !borya.isValid) return;
-  const owner = getOwnerPlayer(state);
+  const owner = getOwnerPlayer(state, borya);
   const sitting = state.mode === "sit" || isRiding(borya);
   const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping || sitting;
 
@@ -3352,12 +3371,20 @@ export function tickAmbience(borya, state, tick) {
  * Watches the owner for long stretches of standing still (AFK) and tells
  * Borya to keep watch.
  */
-export function tickAfkWatch(borya, state, owner, tick) {
-  if (!owner || !owner.isValid) return;
+export function tickAfkWatch(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
   if (tick % 5 !== 0) return;
-  // Only ever watch the recorded owner (or the nearest player): a connected
-  // bot that never moves would otherwise keep Borya "watching" forever.
-  if (state.ownerId && owner.id !== state.ownerId) return;
+  // Resolve the owner here: the nearest real player wins over a stale bot id.
+  const owner = getOwnerPlayer(state, borya);
+  if (!owner || !owner.isValid) return;
+  try {
+    if (owner.dimension.id !== borya.dimension.id) {
+      afkState.lastPos = null;
+      return;
+    }
+  } catch {
+    return;
+  }
   // Working, not resting: an order or a walk to the player is not AFK.
   if (state.activeOrder) {
     if (state.afk) {
@@ -3418,7 +3445,7 @@ export function tickBoryaSlow(tick) {
   if (state.leftForever) return;
   const borya = findBoryaEntity(state);
   if (!borya) return;
-  const owner = getOwnerPlayer(state);
+  const owner = getOwnerPlayer(state, borya);
   if (tick % 60 === 0) syncEquipmentVisual(borya, state);
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
@@ -3557,14 +3584,17 @@ export function tickBoryaSlow(tick) {
   }
 
   if (!state.fainted && !state.sleeping && !state.activeOrder) {
-    const ownerNearby = owner && owner.isValid && borya.isValid &&
-      owner.dimension.id === borya.dimension.id &&
-      dist(owner.location, borya.location) <= 32;
+    const ownerDist = owner && owner.isValid && borya.isValid &&
+      owner.dimension.id === borya.dimension.id
+      ? dist(owner.location, borya.location) : Infinity;
+    // "afk" is only truthful while the watched player is the one Borya can
+    // actually see; otherwise she is following or merely watching.
+    const afkOwnerNearby = ownerDist <= 64;
     if (isAngry(state, tick)) state.task = "angry";
-    else if (state.mode === "follow" && ownerNearby) state.task = "follow";
-    else if (state.afk) state.task = "afk";
+    else if (state.afk && afkOwnerNearby) state.task = "afk";
+    else if (state.mode === "follow" && ownerDist <= 32) state.task = "follow";
+    else if (state.mode === "follow") state.task = isFinite(ownerDist) ? "follow" : "watching";
     else if (!state.trustReady) state.task = "watching";
-    else if (state.mode === "follow") state.task = "follow";
     else if (state.homePos && dist(borya.location, state.homePos) <= 10) state.task = "at_home";
     else state.task = "idle";
   }

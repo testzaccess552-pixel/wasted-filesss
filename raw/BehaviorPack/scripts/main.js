@@ -267,6 +267,9 @@ world.afterEvents.itemUse.subscribe((ev) => {
     if (b && pl && pl.isValid && pl.dimension.id === b.dimension.id && dist(b.location, pl.location) <= 6) {
       noteEyeCurious(st, 40);
     }
+    if (b && pl && pl.isValid && pl.dimension.id === b.dimension.id && dist(b.location, pl.location) <= 32) {
+      rebindOwner(pl);
+    }
   } catch {}
   if (ev.itemStack?.typeId !== BOOK_ITEM_ID) return;
   const player = ev.source;
@@ -282,6 +285,21 @@ system.runInterval(() => {
 
 // 6. Tap on Borya: hand him food if you are holding some, otherwise open the
 // [R] Action Wheel (or [H] Window when sneaking).
+/**
+ * Re-binds the owner to a real player. Called from every nearby interaction
+ * (tap, block break, item use) so a stale bot owner is replaced without the
+ * player having to know to tap Borya.
+ */
+function rebindOwner(player) {
+  if (!player || !player.isValid) return false;
+  const state = getState();
+  if (state.ownerId === player.id && state.ownerName === player.name) return false;
+  state.ownerId = player.id;
+  state.ownerName = player.name;
+  saveState();
+  return true;
+}
+
 world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
   if (ev.target?.typeId !== BORYA_ENTITY_ID) return;
   const player = ev.player;
@@ -290,11 +308,7 @@ world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
   const borya = findBoryaEntity(state);
   // Whoever taps Borya becomes the owner: a stale ownerId would otherwise
   // make her follow a disconnected or bot player.
-  if (state.ownerId !== player.id || state.ownerName !== player.name) {
-    state.ownerId = player.id;
-    state.ownerName = player.name;
-    saveState();
-  }
+  rebindOwner(player);
   try { noteEyeHappy(state, 60); } catch {}
 
   // Hand-over path: food in hand and not sneaking feeds Borya right now.
@@ -360,6 +374,7 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
   if (!borya || borya.dimension.id !== player.dimension.id) return;
   const d = dist(borya.location, ev.block.location);
   if (d > 20) return;
+  if (d <= 32) rebindOwner(player);
   if (d <= 6) {
     try { noteEyeCurious(state, 40); } catch {}
   }

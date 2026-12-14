@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 3251-3500
+          cooldownTicks: 300
+        });
+      } else {
+        say(borya, "mine_ore_seen", {
+          vars: { ore: info.name, where: "right here" },
+          cooldownTicks: 320
+        });
+      }
+    }
+  }
+
+  if (!state.borya.mineUnlocked && owner && dist(loc, owner.location) < 10 && !state.pendingQuestion && state.trustReady) {
+    state.pendingQuestion = {
+      id: "mine_invite",
+      prompt: "Borya wants to learn to mine ore with you!",
+      yesLabel: "Let's go",
+      noLabel: "No",
+      createdTick: tick
+    };
     say(borya, "ask_mine_day", { cooldownTicks: 600 });
     saveState();
   }
@@ -51,7 +70,7 @@ export function getExpression() {
  */
 export function tickAmbience(borya, state, tick) {
   if (!borya || !borya.isValid) return;
-  const owner = getOwnerPlayer(state);
+  const owner = getOwnerPlayer(state, borya);
   const sitting = state.mode === "sit" || isRiding(borya);
   const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping || sitting;
 
@@ -103,12 +122,20 @@ export function tickAmbience(borya, state, tick) {
  * Watches the owner for long stretches of standing still (AFK) and tells
  * Borya to keep watch.
  */
-export function tickAfkWatch(borya, state, owner, tick) {
-  if (!owner || !owner.isValid) return;
+export function tickAfkWatch(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
   if (tick % 5 !== 0) return;
-  // Only ever watch the recorded owner (or the nearest player): a connected
-  // bot that never moves would otherwise keep Borya "watching" forever.
-  if (state.ownerId && owner.id !== state.ownerId) return;
+  // Resolve the owner here: the nearest real player wins over a stale bot id.
+  const owner = getOwnerPlayer(state, borya);
+  if (!owner || !owner.isValid) return;
+  try {
+    if (owner.dimension.id !== borya.dimension.id) {
+      afkState.lastPos = null;
+      return;
+    }
+  } catch {
+    return;
+  }
   // Working, not resting: an order or a walk to the player is not AFK.
   if (state.activeOrder) {
     if (state.afk) {
@@ -169,7 +196,7 @@ export function tickBoryaSlow(tick) {
   if (state.leftForever) return;
   const borya = findBoryaEntity(state);
   if (!borya) return;
-  const owner = getOwnerPlayer(state);
+  const owner = getOwnerPlayer(state, borya);
   if (tick % 60 === 0) syncEquipmentVisual(borya, state);
   // Phase 2: face expression, stance and glances.
   tickAmbience(borya, state, tick);
@@ -222,30 +249,3 @@ export function tickBoryaSlow(tick) {
     state.meters.energy = clampMeter(
       state.meters.energy + (isBusy ? -0.022 : 0.025)
     );
-  }
-
-  if (!state.fainted && state.meters.hunger <= 4.5) {
-    const ate = feedBoryaFromBag(borya, state);
-    if (!ate && state.meters.hunger <= 2.2) {
-      say(borya, "hunger_ask", { cooldownTicks: 360 });
-    }
-  }
-
-  if (!state.tired && state.meters.energy <= 1.0 && !state.fainted && !state.sleeping) {
-    state.tired = true;
-    syncBoryaBehavior(borya, state);
-    say(borya, "tired", { cooldownTicks: 300 });
-  } else if (state.tired && state.meters.energy >= 5.0) {
-    state.tired = false;
-    syncBoryaBehavior(borya, state);
-  }
-
-  if (!state.fainted && (state.meters.energy <= 0.05 || state.meters.hunger <= 0.05)) {
-    state.fainted = true;
-    state.sleeping = false;
-    state.activeOrder = null;
-    state.task = "faint";
-    state.faintStartTick = 0;
-    syncBoryaBehavior(borya, state);
-    say(borya, "faint_fall", { cooldownTicks: 120 });
-    if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.faint"] || "Borya fainted, he needs rest."));

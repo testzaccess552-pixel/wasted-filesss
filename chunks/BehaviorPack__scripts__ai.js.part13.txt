@@ -1,4 +1,23 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+  if (!borya || !borya.isValid) return;
+
+  const owner = getOwnerPlayer(state);
+  if (owner && owner.isValid) state.lastOwnerSeenTick = tick;
+  const health = (() => {
+    try {
+      const h = borya.getComponent(EntityComponentTypes.Health);
+      return h ? (h.currentValue / h.effectiveMax) : 1;
+    } catch { return 1; }
+  })();
+
+  let candidate = EYE_NORMAL;
+  let isEvent = false;
+
+  if (state.sleeping || state.fainted) {
+    candidate = EYE_CLOSED;
+  } else if (tick < state.eyeAngryUntil ||
+             (state.meters.relationship < 2 && tick >= state.eyeStarstruckUntil && tick >= state.eyeHappyUntil)) {
+    candidate = EYE_ANGRY;
   } else if (tick < state.eyeSlitUntil) {
     candidate = EYE_SLIT;
   } else if (tick < state.eyeStarstruckUntil) {
@@ -63,8 +82,8 @@
 export function tickBoryaFast(tick) {
   const state = getState();
   if (state.leftForever) return;
-  const owner = getOwnerPlayer(state);
   const borya = findBoryaEntity(state);
+  const owner = getOwnerPlayer(state, borya);
 
   if (!borya) {
     if (owner && !state.spawnedOnce) {
@@ -84,7 +103,7 @@ export function tickBoryaFast(tick) {
   }
 
   // Phase 2: notice when the player stops moving for a while.
-  tickAfkWatch(borya, state, owner, tick);
+  tickAfkWatch(borya, state, tick);
 
   // Water rescue / fainting drowning
   try {
@@ -230,22 +249,3 @@ function scanUndergroundEnvironment(borya, state, owner, tick) {
             where: "nearby",
             pickaxe: TIER_PICKAXE_NAMES[info.tier] || "better pickaxe"
           },
-          cooldownTicks: 300
-        });
-      } else {
-        say(borya, "mine_ore_seen", {
-          vars: { ore: info.name, where: "right here" },
-          cooldownTicks: 320
-        });
-      }
-    }
-  }
-
-  if (!state.borya.mineUnlocked && owner && dist(loc, owner.location) < 10 && !state.pendingQuestion && state.trustReady) {
-    state.pendingQuestion = {
-      id: "mine_invite",
-      prompt: "Borya wants to learn to mine ore with you!",
-      yesLabel: "Let's go",
-      noLabel: "No",
-      createdTick: tick
-    };
