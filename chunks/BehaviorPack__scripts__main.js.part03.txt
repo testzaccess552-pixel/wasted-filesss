@@ -1,4 +1,12 @@
-# BehaviorPack/scripts/main.js lines 501-623
+# BehaviorPack/scripts/main.js lines 501-631
+      }
+    } catch {}
+    saveState();
+  }
+});
+
+// 11. Fight XP & Meat-theft tracking on entity death
+world.afterEvents.entityDie.subscribe((ev) => {
   const state = getState();
   const borya = findBoryaEntity(state);
   if (!borya) return;

@@ -1,11 +1,142 @@
-# BehaviorPack/scripts/ai.js lines 3251-3496
+# BehaviorPack/scripts/ai.js lines 3251-3500
+    say(borya, "ask_mine_day", { cooldownTicks: 600 });
+    saveState();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: expressions, stance, glance, AFK awareness and idle chatter
+// ---------------------------------------------------------------------------
+export const EXPRESSION_NORMAL = 0;
+export const EXPRESSION_BLINK = 1; // legacy value kept for saved states; nothing schedules it
+export const EXPRESSION_HAPPY = 2;
+export const EXPRESSION_ANGRY = 3;
+export const EXPRESSION_SLEEPY = 4;
+export const EXPRESSION_CURIOUS = 5;
+
+const vibeState = {
+  expression: EXPRESSION_NORMAL,
+  crouchUntil: 0,
+  crouchApplied: false
+};
+
+const afkState = {
+  lastPos: null,
+  lastMoveTick: 0
+};
+
+function setPropertySafe(entity, key, value) {
+  try { entity.setProperty(key, value); } catch {}
+}
+
+// Crouch route: true = native sneaking controller only, false = custom borya:crouch animation.
+// Native sneaking is a player animation (body "0.5 - this", legs [0,-3.1,3.9]); it does not fit a mob rig.
+const NATIVE_CROUCH = false;
+
+let expressionHold = 0;
+
+export function setExpression(borya, value, ticks = 200) {
+  vibeState.expression = value;
+  setPropertySafe(borya, "borya:expression", value);
+  expressionHold = ticks;
+}
+
+export function getExpression() {
+  return vibeState.expression;
+}
+
+/**
+ * Ambient behaviour: blinks, idle glances, short natural crouches and the
+ * matching face expression. Runs with the slow (20-tick) loop.
+ */
+export function tickAmbience(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
+  const owner = getOwnerPlayer(state);
+  const sitting = state.mode === "sit" || isRiding(borya);
+  const busy = Boolean(state.activeOrder) || state.fainted || state.sleeping || sitting;
+
+  // --- stance -----------------------------------------------------------
+  // Random ambient crouch only drives the custom animation; isSneaking is reserved for owner-sneak follow.
+  if (!busy && tick >= vibeState.crouchUntil && Math.random() < 0.12) {
+    vibeState.crouchUntil = tick + 30 + Math.floor(Math.random() * 40);
+  }
+  const crouching = !busy && tick < vibeState.crouchUntil;
+  state.crouching = crouching;
+  // Crouch: property drives animation.borya.crouch (native route via isSneaking is off by default).
+  const crouchProp = NATIVE_CROUCH ? 0 : (crouching ? 1 : 0);
+  setPropertySafe(borya, "borya:crouch", crouchProp);
+  // Speed while crouching is owned by the script (crouchSpeed): the pose group
+  // only carries the pose, so pace/sprint events are suppressed instead.
+  if (crouching) {
+    try { borya.triggerEvent("borya:set_crouch"); } catch {}
+  } else if (vibeState.crouchApplied) {
+    try { borya.triggerEvent("borya:clear_crouch"); } catch {}
+    // Re-apply the correct pace on the first tick after the crouch ends.
+    lastPaceKey = "";
+    lastSprintFlag = false;
+  }
+  vibeState.crouchApplied = crouching;
+
+  // --- expression -------------------------------------------------------
+  let expr = EXPRESSION_NORMAL;
+  if (state.fainted) expr = EXPRESSION_SLEEPY;
+  else if (state.sleeping || state.tired) expr = EXPRESSION_SLEEPY;
+  else if (isAngry(state, tick)) expr = EXPRESSION_ANGRY;
+  else if (state.meters.relationship >= 6) expr = EXPRESSION_HAPPY;
+  else if (
+    owner && owner.isValid &&
+    owner.dimension.id === borya.dimension.id &&
+    dist(owner.location, borya.location) < 4
+  ) expr = EXPRESSION_CURIOUS;
+
+  if (expressionHold > 0) {
+    expressionHold -= 20;
+    expr = vibeState.expression;
+  }
+
+  vibeState.expression = expr;
+  state.expression = expr;
+  setPropertySafe(borya, "borya:expression", expr);
+}
+
+/**
+ * Watches the owner for long stretches of standing still (AFK) and tells
+ * Borya to keep watch.
+ */
+export function tickAfkWatch(borya, state, owner, tick) {
+  if (!owner || !owner.isValid) return;
+  if (tick % 5 !== 0) return;
+  // Only ever watch the recorded owner (or the nearest player): a connected
+  // bot that never moves would otherwise keep Borya "watching" forever.
+  if (state.ownerId && owner.id !== state.ownerId) return;
+  // Working, not resting: an order or a walk to the player is not AFK.
+  if (state.activeOrder) {
+    if (state.afk) {
+      state.afk = false;
+      state.afkSinceTick = -9999;
+    }
+    afkState.lastPos = { x: owner.location.x, y: owner.location.y, z: owner.location.z };
+    afkState.lastMoveTick = tick;
+    return;
+  }
+
+  if (!afkState.lastPos) {
+    afkState.lastPos = { x: owner.location.x, y: owner.location.y, z: owner.location.z };
+    afkState.lastMoveTick = tick;
+    return;
+  }
+  if (dist(owner.location, afkState.lastPos) > 0.4) {
+    afkState.lastPos = { x: owner.location.x, y: owner.location.y, z: owner.location.z };
+    afkState.lastMoveTick = tick;
+    if (state.afk) {
+      state.afk = false;
       state.afkSinceTick = -9999;
       saveState();
       say(borya, "mcfriend.afk.back", { cooldownTicks: 600 });
     }
     return;
   }
-  if (!state.afk && tick - afkState.lastMoveTick > 200) {
+  if (!state.afk && tick - afkState.lastMoveTick > 1200) {
     state.afk = true;
     state.afkSinceTick = tick;
     saveState();
@@ -118,130 +249,3 @@ export function tickBoryaSlow(tick) {
     syncBoryaBehavior(borya, state);
     say(borya, "faint_fall", { cooldownTicks: 120 });
     if (owner) owner.sendMessage("\u00A7c" + (LANG["mcfriend.faint"] || "Borya fainted, he needs rest."));
-  }
-
-  const tod = world.getTimeOfDay();
-  const isNight = tod >= 12500 && tod <= 23500;
-  if (!state.fainted && !state.sleeping && !state.activeOrder) {
-    if ((isNight || state.tired) && state.bedPos && borya.dimension.id === state.bedDim) {
-      if (dist(borya.location, state.bedPos) <= 22 && !isAngry(state, tick)) {
-        state.sleeping = true;
-        state.sleepStartTick = tick;
-        state.task = "sleep";
-        syncBoryaBehavior(borya, state);
-        say(borya, "goodnight", { cooldownTicks: 600 });
-      }
-    } else if (isNight && !state.bedPos && state.trustReady) {
-      say(borya, "ask_bed_wanted", { cooldownTicks: 1200 });
-    }
-  }
-
-  if (!state.fainted && !state.sleeping && isRaining(borya.dimension)) {
-    say(borya, "rain_start", { cooldownTicks: 600 });
-  }
-
-  if (tick % 40 === 0) {
-    checkWallingTrap(borya, state, owner, tick);
-  }
-
-  if (!state.fainted && !state.sleeping) {
-    scanUndergroundEnvironment(borya, state, owner, tick);
-  }
-
-  if (tick % 600 === 0 && !state.fainted && !state.sleeping && !state.activeOrder) {
-    runAutonomousCrafting(borya, state, (k, o) => say(borya, k, o));
-  }
-
-  if (tick % 900 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && owner) {
-    if (isAngry(state, tick)) {
-      say(borya, "angry_refuse", { mad: true, cooldownTicks: 240 });
-    } else if (!state.borya.mineUnlocked && state.trustReady && !state.pendingQuestion && tod < 12000 && Math.random() < 0.45) {
-      state.pendingQuestion = {
-        id: "mine_invite",
-        prompt: "Wanna take Borya to a mine today?",
-        yesLabel: "Let's go",
-        noLabel: "No",
-        createdTick: tick
-      };
-      say(borya, "ask_mine_day", { cooldownTicks: 600 });
-    } else {
-      say(borya, "thought", { cooldownTicks: 600 });
-    }
-  }
-
-  if (tick % 400 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && state.trustReady && !isAngry(state, tick)) {
-    if (tick - (state.lastIdleTalkTick ?? -9999) > 400) {
-      state.lastIdleTalkTick = tick;
-      say(borya, "mcfriend.idle", { cooldownTicks: 200 });
-    }
-  }
-
-  if (!state.fainted && !state.sleeping && !state.activeOrder) {
-    if (isAngry(state, tick)) state.task = "angry";
-    else if (state.afk) state.task = "afk";
-    else if (!state.trustReady) state.task = "watching";
-    else if (state.mode === "follow") state.task = "follow";
-    else if (state.homePos && dist(borya.location, state.homePos) <= 10) state.task = "at_home";
-    else state.task = "idle";
-  }
-
-  if (tick % 100 === 0) {
-    saveState();
-  }
-}
-
-export function recoverBorya(player, teleportToPlayer = true) {
-  const state = getState();
-  if (state.leftForever) {
-    player.sendMessage("\u00A7cBorya left this world permanently after being walled in repeatedly.");
-    return false;
-  }
-
-  let borya = findBoryaEntity(state);
-  if (!borya) {
-    const spot = findSafeSpotNear(player.dimension, player.location);
-    try {
-      borya = player.dimension.spawnEntity(BORYA_ENTITY_ID, spot);
-      borya.addTag(BORYA_TAG);
-      borya.nameTag = "Borya";
-      const tame = borya.getComponent(EntityComponentTypes.Tameable);
-      if (tame) tame.tame(player);
-      state.entityId = borya.id;
-      state.spawnedOnce = true;
-    } catch {
-      player.sendMessage("\u00A7cCould not wake or summon Borya right here.");
-      return false;
-    }
-  }
-
-  const wasSleepingOrFainted = state.fainted || state.sleeping;
-  state.fainted = false;
-  state.sleeping = false;
-  state.tired = false;
-  state.activeOrder = null;
-  state.angryUntilTick = -1;
-  state.meatStolen = false;
-  state.mode = "follow";
-  state.task = "follow";
-  state.meters.energy = Math.max(state.meters.energy, 6.0);
-  state.meters.hunger = Math.max(state.meters.hunger, 5.0);
-
-  if (teleportToPlayer) {
-    const safe = findSafeSpotNear(player.dimension, player.location);
-    try {
-      borya.teleport(safe, { dimension: player.dimension });
-    } catch {}
-  }
-
-  syncBoryaBehavior(borya, state, true);
-  syncEquipmentVisual(borya, state);
-  saveState();
-
-  playBoryaSound(borya, "borya.calm");
-  player.sendMessage(
-    wasSleepingOrFainted
-      ? "\u00A7a" + (LANG["mcfriend.wake"] || "Borya woke up and is beside you!")
-      : "\u00A7aBorya is unstuck and following you!"
-  );
-  return true;
-}

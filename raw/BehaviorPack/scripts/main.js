@@ -52,7 +52,8 @@ import {
   noteEyeSlit,
   noteEyeCurious,
   noteEyeHappy,
-  noteEyeBreak
+  noteEyeBreak,
+  beginOrder
 } from "./ai.js";
 import {
   openCompanionHub,
@@ -147,7 +148,7 @@ function handleCommandAction(player, action) {
       return;
     }
     if (borya) {
-      state.activeOrder = { type: "go_home", targetCount: 1, progress: 0, startedTick: system.currentTick };
+      beginOrder(state, { type: "go_home", targetCount: 1, progress: 0, startedTick: system.currentTick });
       state.task = "go_home";
       saveState();
       say(borya, "go_home");
@@ -165,7 +166,7 @@ function handleCommandAction(player, action) {
       player.sendMessage("\u00A7eBorya is in another dimension right now.");
       return;
     }
-    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: system.currentTick };
+    beginOrder(state, { type: "recall", targetCount: 1, progress: 0, startedTick: system.currentTick });
     state.task = "recall";
     state.mode = "free";
     syncBoryaBehavior(borya, state);
@@ -287,6 +288,13 @@ world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
   if (!player || !player.isValid) return;
   const state = getState();
   const borya = findBoryaEntity(state);
+  // Whoever taps Borya becomes the owner: a stale ownerId would otherwise
+  // make her follow a disconnected or bot player.
+  if (state.ownerId !== player.id || state.ownerName !== player.name) {
+    state.ownerId = player.id;
+    state.ownerName = player.name;
+    saveState();
+  }
   try { noteEyeHappy(state, 60); } catch {}
 
   // Hand-over path: food in hand and not sneaking feeds Borya right now.

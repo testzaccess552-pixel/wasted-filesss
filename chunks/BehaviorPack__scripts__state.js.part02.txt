@@ -1,4 +1,64 @@
-# BehaviorPack/scripts/state.js lines 251-303
+# BehaviorPack/scripts/state.js lines 251-363
+  for (const [key, def] of Object.entries(LOAD_TICK_DEFAULTS)) {
+    if (s[key] === undefined || bad(s[key])) s[key] = def;
+  }
+
+  // A mid-blink save would otherwise freeze processEyeTransition forever.
+  s.eyeTransitioning = false;
+  s.eyeQueued = -1;
+  s.eyePending = -1;
+  s.eyeIdleReturn = 0;
+  s.eyeTarget = typeof s.eye === "number" ? s.eye : 0;
+
+  // AFK never survives a restart.
+  s.afk = false;
+
+  if (s.pendingQuestion && typeof s.pendingQuestion === "object") {
+    if (bad(s.pendingQuestion.createdTick)) s.pendingQuestion.createdTick = now;
+  }
+  return s;
+}
+
+let cachedState = null;
+
+export function getState() {
+  if (cachedState) return cachedState;
+  try {
+    const raw = world.getDynamicProperty(STATE_KEY);
+    if (typeof raw === "string" && raw.length > 0) {
+      const parsed = JSON.parse(raw);
+      const def = createDefaultState();
+      cachedState = {
+        ...def,
+        ...parsed,
+        meters: { ...def.meters, ...(parsed.meters || {}) },
+        gear: { ...def.gear, ...(parsed.gear || {}) },
+        borya: { ...def.borya, ...(parsed.borya || {}) },
+        fight: { ...def.fight, ...(parsed.fight || {}) },
+        mine: { ...def.mine, ...(parsed.mine || {}) },
+        cooldowns: parsed.cooldowns || {},
+        marks: Array.isArray(parsed.marks) ? parsed.marks : [],
+        answeredQuestions: Array.isArray(parsed.answeredQuestions) ? parsed.answeredQuestions : []
+      };
+      sanitiseLoadedState(cachedState);
+      return cachedState;
+    }
+  } catch (e) {
+    // Fallback to clean state if corrupted
+  }
+  cachedState = createDefaultState();
+  return cachedState;
+}
+
+export function saveState() {
+  if (!cachedState) return;
+  try {
+    // Keep marks bounded
+    if (cachedState.marks.length > 20) {
+      cachedState.marks = cachedState.marks.slice(-20);
+    }
+    world.setDynamicProperty(STATE_KEY, JSON.stringify(cachedState));
+  } catch (e) {
     // Ignore transient save errors
   }
 }

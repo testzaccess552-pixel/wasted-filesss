@@ -1,4 +1,13 @@
 # BehaviorPack/scripts/ai.js lines 251-500
+  count: 0,
+  lastBreakTick: -9999,
+  lastPillarTick: -9999,
+  initialized: false
+};
+
+export function setCachedWeather(w) {
+  weatherState = w;
+}
 
 export function isRaining(dim) {
   try {
@@ -65,14 +74,31 @@ export function findBoryaEntity(state) {
   return null;
 }
 
-export function getOwnerPlayer(state) {
+export function getOwnerPlayer(state, borya = null) {
   const players = world.getAllPlayers();
   if (players.length === 0) return null;
   if (state.ownerId) {
     const match = players.find(p => p.id === state.ownerId);
     if (match) return match;
   }
-  return players[0];
+  // The recorded owner is gone: pick whoever is actually near Borya, never
+  // an arbitrary connected client (a bot that never moves would capture her).
+  const ref = borya && borya.isValid ? borya : null;
+  if (!ref) return players[0];
+  try {
+    const dim = ref.dimension;
+    const here = ref.location;
+    const dist = p => {
+      if (p.dimension.id !== dim.id) return Infinity;
+      const l = p.location;
+      return Math.hypot(l.x - here.x, l.y - here.y, l.z - here.z);
+    };
+    const ranked = players.map(p => ({ p, d: dist(p) })).sort((a, b) => a.d - b.d);
+    if (ranked.length > 1 && !isFinite(ranked[0].d) && isFinite(ranked[1].d)) return ranked[1].p;
+    return ranked[0].p;
+  } catch {
+    return players[0];
+  }
 }
 
 export function playBoryaSound(borya, soundId) {
@@ -91,8 +117,19 @@ export function sayText(borya, text, opts = {}) {
   if (cdKey && state.cooldowns[cdKey] && tick < state.cooldowns[cdKey]) return;
   if (cdKey) state.cooldowns[cdKey] = tick + cooldownTicks;
 
-  const owner = getOwnerPlayer(state);
-  const targets = owner ? [owner] : world.getAllPlayers();
+  // Broadcast: everyone within 32 blocks, else everyone in the dimension.
+  let targets = [];
+  try {
+    const near = borya && borya.isValid
+      ? borya.dimension.getPlayers({ location: borya.location, maxDistance: 32 })
+      : [];
+    targets = near.length > 0
+      ? near
+      : (borya && borya.isValid ? borya.dimension.getPlayers() : world.getAllPlayers());
+  } catch {
+    const owner = getOwnerPlayer(state, borya);
+    targets = owner ? [owner] : world.getAllPlayers();
+  }
   const prefix = opts.mad ? "\u00A7c[Borya] \u00A7r" : "\u00A7e[Borya] \u00A7r";
 
   for (const p of targets) {
@@ -212,40 +249,3 @@ export function reconcileSeat(borya, state) {
   if (!borya || !borya.isValid) return;
   const wantSeat = state.mode === "sit" && !state.activeOrder &&
                    !state.sleeping && !state.fainted;
-  const riding = isRiding(borya);
-  if (wantSeat && !riding) {
-    if (state.seatEntityId) { unmountSeat(borya, state); }
-    mountSeat(borya, state);
-  } else if (!wantSeat && (riding || state.seatEntityId)) {
-    unmountSeat(borya, state);
-  }
-}
-
-export function syncBoryaBehavior(borya, state, force = false) {
-  if (!borya || !borya.isValid) return;
-  // Stay mode is the only state that seats Borya; everything else stands him up.
-  reconcileSeat(borya, state);
-  try {
-    const modeKey = state.fainted
-      ? "faint"
-      : state.sleeping
-      ? "sleep"
-      : state.activeOrder
-      ? "command"
-      : `${state.mode}|${state.tired ? "tired" : "ok"}`;
-
-    if (force || modeKey !== lastModeKey) {
-      lastModeKey = modeKey;
-      lastSprintFlag = false;
-      if (state.fainted) {
-        borya.triggerEvent("borya:set_faint");
-      } else if (state.sleeping) {
-        borya.triggerEvent("borya:set_sleep");
-      } else if (state.activeOrder) {
-        borya.triggerEvent("borya:set_command");
-      } else if (state.mode === "sit") {
-        borya.triggerEvent("borya:set_stay");
-      } else if (state.mode === "free") {
-        borya.triggerEvent("borya:set_free");
-      } else {
-        borya.triggerEvent("borya:set_follow");

@@ -1,4 +1,110 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+        });
+        if (below && below.isSolid && (!head || !head.isSolid)) {
+          applyKnockback(borya, 0, 0, 0, 0.42);
+          lastSprintHopTick = tick;
+        }
+      } catch {}
+    }
+
+    // Match player speed, but never exceed player-sprint pace while catching up.
+    let speed = wantSprint ? SCRIPT_SPRINT_SPEED : SCRIPT_WALK_SPEED;
+    if (dOwner > 6.0) speed = Math.min(SCRIPT_SPRINT_SPEED, speed + Math.min(0.02, (dOwner - 6.0) * 0.002));
+    speed = crouchSpeed(state, speed);
+
+    // Lead the moving player slightly so Borya keeps pace instead of lagging.
+    const leadX = owner.location.x + ownerVel.x * 3.5;
+    const leadZ = owner.location.z + ownerVel.z * 3.5;
+
+    let boryaVel = { x: 0, y: 0, z: 0 };
+    try { boryaVel = borya.getVelocity(); } catch {}
+    const boryaHorizSpeed = Math.sqrt(boryaVel.x * boryaVel.x + boryaVel.z * boryaVel.z);
+
+    // Break a path through if native follow stalls while returning to you.
+    if (dOwner > 2.5) trackStuck(borya, state, tick, owner.location);
+
+    // Let native follow_owner do the navigation up close, but take over with
+    // scripted steering when Borya must catch up, sprint, or is stuck on a step.
+    const stalled = boryaHorizSpeed < 0.08;
+
+    // Task 2: while the script steers manually, gate native follow_owner /
+    // random_stroll off; restore native AI once Borya is close (hysteresis).
+    // manualStallTicks is the escape hatch: no steering for 40 ticks in a row
+    // means the manual mode is stuck, so hand control back to native AI.
+    const needManual = (wantSprint && dOwner > 4.0) || dOwner > 7.0;
+    const steered = (wantSprint && dOwner > 4.0) || dOwner > 7.0 || (stalled && dOwner > 2.5);
+    if (!manualMoveMode && needManual) {
+      manualMoveMode = true;
+      manualStallTicks = 0;
+      try { borya.triggerEvent("borya:set_manual"); } catch {}
+    } else if (manualMoveMode && dOwner < 3.5) {
+      releaseManualMove(borya);
+    } else if (manualMoveMode) {
+      manualStallTicks = steered ? 0 : manualStallTicks + 1;
+      if (manualStallTicks >= 40) releaseManualMove(borya);
+    }
+
+    if ((wantSprint && dOwner > 4.0) || dOwner > 7.0 || (stalled && dOwner > 2.5)) {
+      steerToward(borya, { x: leadX, y: owner.location.y, z: leadZ }, speed);
+    }
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Eye-state system: one evaluator + one transition gate (no recursive timers).
+// ---------------------------------------------------------------------------
+export const EYE_NORMAL = 0;
+export const EYE_BLINK1 = 1;
+export const EYE_BLINK2 = 2;
+export const EYE_BLINK3 = 3;
+export const EYE_HALF_LIDDED = 4;
+export const EYE_SLIT = 5;
+export const EYE_LOOK_LEFT = 6;
+export const EYE_LOOK_RIGHT = 7;
+export const EYE_UP = 8;
+export const EYE_DOWN = 9;
+export const EYE_STARSTRUCK = 10;
+export const EYE_HAPPY = 11;
+export const EYE_ANGRY = 12;
+export const EYE_SAD = 13;
+export const EYE_CURIOUS = 14;
+export const EYE_CLOSED = 15;
+
+const EYE_COOL_ITEMS = new Set([
+  "minecraft:enchanted_golden_apple", "minecraft:golden_apple", "minecraft:diamond",
+  "minecraft:emerald", "minecraft:amethyst_shard", "minecraft:netherite_scrap",
+  "minecraft:netherite_ingot", "minecraft:echo_shard", "minecraft:totem_of_undying",
+  "minecraft:name_tag", "minecraft:enchanted_book", "minecraft:cake",
+  "minecraft:honey_bottle", "minecraft:heart_of_the_sea"
+]);
+
+let lastEyeWritten = -1;
+let lastEyeWrittenId = null;
+let lastEyeWriteTick = -9999;
+let eyeWriteRetry = false;
+function writeEye(borya, state, value, force = false) {
+  if (lastEyeWrittenId !== borya.id) { lastEyeWrittenId = borya.id; lastEyeWritten = -1; lastEyeWriteTick = -9999; }
+  const tick = system.currentTick;
+  const retry = eyeWriteRetry;
+  if (!force && !retry && lastEyeWritten === value && tick - lastEyeWriteTick < 20) return;
+  try {
+    borya.setProperty("borya:eye", value);
+    lastEyeWritten = value;
+    lastEyeWriteTick = tick;
+    eyeWriteRetry = false;
+  } catch {
+    // Property writes can fail transiently (entity unloading mid-tick);
+    // keep the frame so the next tick re-applies it instead of freezing.
+    eyeWriteRetry = true;
+  }
+}
+function startEyeTransition(borya, state, tick, target, idle = false) {
+  state.eyeTransitioning = true;
+  state.eyeTarget = target;
+  state.eyeQueued = -1;
+  state.eyeBlinkStart = tick;
+  state.eyeBlinkUntil = tick + 6;
   state.eyePending = target;
   state.eyePendingSince = tick;
   state.eyeLastChangeTick = tick;
@@ -19,6 +125,18 @@ export function requestEye(borya, state, target) {
 function processEyeTransition(borya, state, tick) {
   if (!state.eyeTransitioning) return;
   const elapsed = tick - state.eyeBlinkStart;
+  // Saved mid-blink across a restart (eyeBlinkStart from another session) or a
+  // stale start: finish the transition instead of rendering a frozen frame.
+  if (!isFinite(elapsed) || elapsed < 0 || elapsed > 20) {
+    const final = state.eyeQueued >= 0 ? state.eyeQueued : (state.eyeTarget ?? EYE_NORMAL);
+    state.eyeTransitioning = false;
+    state.eyeQueued = -1;
+    state.eye = final;
+    state.eyeLastChangeTick = tick;
+    state.eyeNextIdleBlink = tick + 30;
+    writeEye(borya, state, final, true);
+    return;
+  }
   let frame;
   if (elapsed <= 0) frame = EYE_BLINK1;
   else if (elapsed <= 1) frame = EYE_BLINK2;
@@ -131,121 +249,3 @@ export function evaluateEye(borya, state, tick) {
   } else if (tick < state.eyeAngryUntil ||
              (state.meters.relationship < 2 && tick >= state.eyeStarstruckUntil && tick >= state.eyeHappyUntil)) {
     candidate = EYE_ANGRY;
-  } else if (tick < state.eyeSlitUntil) {
-    candidate = EYE_SLIT;
-  } else if (tick < state.eyeStarstruckUntil) {
-    candidate = EYE_STARSTRUCK;
-    isEvent = true;
-  } else if (tick < state.eyeHappyUntil) {
-    candidate = EYE_HAPPY;
-    isEvent = true;
-  } else {
-    let sad = health < 0.4;
-    if (!sad && state.meters.hunger < 3) sad = true;
-    if (!sad && state.meters.relationship < 3) sad = true;
-    if (!sad && tick < state.eyeSadUntil) sad = true;
-    if (!sad && owner && owner.isValid && tick - (state.lastOwnerSeenTick || 0) > 1200) sad = true;
-
-    if (sad) {
-      candidate = EYE_SAD;
-    } else if (tick < state.eyeCuriousUntil) {
-      candidate = EYE_CURIOUS;
-      isEvent = true;
-    } else if (state.tired || state.meters.energy < 3 || tick < state.eyeJustWokeUntil) {
-      candidate = EYE_HALF_LIDDED;
-    } else {
-      candidate = EYE_NORMAL;
-    }
-  }
-
-  // Idle blink in any stable state (including NORMAL), never while closed/blinking.
-  const stable = !state.eyeTransitioning && state.eye !== EYE_CLOSED &&
-                 (state.eye > EYE_BLINK3 || state.eye === EYE_NORMAL);
-  if (stable && candidate === state.eye && tick >= (state.eyeNextIdleBlink || 0)) {
-    state.eyeNextIdleBlink = tick + 50 + Math.floor(Math.random() * 40);
-    startEyeTransition(borya, state, tick, state.eye, true);
-    return;
-  }
-
-  if (candidate === state.eye) {
-    state.eyeStableSince = tick;
-    state.eyeStableCandidate = candidate;
-    return;
-  }
-
-  // Immediate for events/closed; otherwise require stability + min dwell.
-  if (isEvent || candidate === EYE_CLOSED) {
-    requestEye(borya, state, candidate);
-    state.eyeStableSince = tick;
-    state.eyeStableCandidate = candidate;
-    return;
-  }
-  if (state.eyeStableCandidate !== candidate) {
-    state.eyeStableCandidate = candidate;
-    state.eyeStableSince = tick;
-    return;
-  }
-  const dwellOk = tick - state.eyeLastChangeTick >= 40;
-  const stableOk = tick - state.eyeStableSince >= 10;
-  if (dwellOk && stableOk) {
-    requestEye(borya, state, candidate);
-  }
-}
-
-export function tickBoryaFast(tick) {
-  const state = getState();
-  if (state.leftForever) return;
-  const owner = getOwnerPlayer(state);
-  const borya = findBoryaEntity(state);
-
-  if (!borya) {
-    if (owner && !state.spawnedOnce) {
-      ensureBoryaSpawned(owner);
-    }
-    return;
-  }
-
-  if (tick % 20 === 0) {
-    handleBoryaDroppedItems(borya, state, tick);
-  }
-  if (tick % 10 === 0) {
-    evaluateEye(borya, state, tick);
-  }
-  if (tick % 20 === 0) {
-    writeEye(borya, state, state.eye, true);
-  }
-
-  // Phase 2: notice when the player stops moving for a while.
-  tickAfkWatch(borya, state, owner, tick);
-
-  // Water rescue / fainting drowning
-  try {
-    const blk = borya.dimension.getBlock({
-      x: Math.floor(borya.location.x),
-      y: Math.floor(borya.location.y),
-      z: Math.floor(borya.location.z)
-    });
-    if (blk && blk.typeId.includes("water")) {
-      if (state.fainted) {
-        sayText(borya, LANG["mcfriend.faint.water"] || "Borya fainted in the water! Pull him out or he will drown!", {
-          mad: true,
-          cooldownKey: "faint_water",
-          cooldownTicks: 100
-        });
-        borya.applyDamage(1);
-      } else {
-        say(borya, "water_in", { cooldownTicks: 240 });
-        applyKnockback(borya, 0, 0, 0, 0.16);
-      }
-    }
-  } catch {}
-
-  if (state.activeOrder || state.sleeping) return;
-
-  // Follow mode safety & cave gating
-  if (state.mode === "follow" && !state.fainted && owner && owner.isValid) {
-    if (owner.dimension.id !== borya.dimension.id) {
-      if (state.borya.mineUnlocked) {
-        const safe = findSafeSpotNear(owner.dimension, owner.location);
-        try { borya.teleport(safe, { dimension: owner.dimension }); } catch {}
-      }

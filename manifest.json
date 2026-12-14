@@ -81,8 +81,8 @@
     {
       "path": "BehaviorPack/scripts/ai.js",
       "kind": "text",
-      "bytes": 122819,
-      "lines": 3496,
+      "bytes": 127990,
+      "lines": 3631,
       "raw": "raw/BehaviorPack/scripts/ai.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ai.js.part01.txt",
@@ -98,7 +98,8 @@
         "chunks/BehaviorPack__scripts__ai.js.part11.txt",
         "chunks/BehaviorPack__scripts__ai.js.part12.txt",
         "chunks/BehaviorPack__scripts__ai.js.part13.txt",
-        "chunks/BehaviorPack__scripts__ai.js.part14.txt"
+        "chunks/BehaviorPack__scripts__ai.js.part14.txt",
+        "chunks/BehaviorPack__scripts__ai.js.part15.txt"
       ]
     },
     {
@@ -114,8 +115,8 @@
     {
       "path": "BehaviorPack/scripts/gear.js",
       "kind": "text",
-      "bytes": 32697,
-      "lines": 885,
+      "bytes": 32748,
+      "lines": 887,
       "raw": "raw/BehaviorPack/scripts/gear.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__gear.js.part01.txt",
@@ -127,8 +128,8 @@
     {
       "path": "BehaviorPack/scripts/main.js",
       "kind": "text",
-      "bytes": 21613,
-      "lines": 623,
+      "bytes": 21910,
+      "lines": 631,
       "raw": "raw/BehaviorPack/scripts/main.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__main.js.part01.txt",
@@ -150,8 +151,8 @@
     {
       "path": "BehaviorPack/scripts/state.js",
       "kind": "text",
-      "bytes": 9991,
-      "lines": 303,
+      "bytes": 11740,
+      "lines": 363,
       "raw": "raw/BehaviorPack/scripts/state.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__state.js.part01.txt",
@@ -161,8 +162,8 @@
     {
       "path": "BehaviorPack/scripts/ui.js",
       "kind": "text",
-      "bytes": 41422,
-      "lines": 1100,
+      "bytes": 41427,
+      "lines": 1101,
       "raw": "raw/BehaviorPack/scripts/ui.js",
       "chunks": [
         "chunks/BehaviorPack__scripts__ui.js.part01.txt",

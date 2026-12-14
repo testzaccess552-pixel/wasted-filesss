@@ -1,4 +1,41 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+  }
+
+  const key = posKey(targetPos);
+  if (pathState.targetKey !== key || !pathState.path) {
+    pathState.targetKey = key;
+    pathState.path = null;
+    pathState.index = 0;
+    pathState.finder = new BaritonePathFinder(
+      dim,
+      borya.location,
+      (node) => {
+        const c = { x: node.x + 0.5, y: node.y + 0.5, z: node.z + 0.5 };
+        return dist(c, center) <= REACH_APPROACH;
+      },
+      { goalPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z }, allowParkour: true }
+    );
+  }
+
+  if (!pathState.path) {
+    pathState.path = stepFinderInJob(pathState.finder, 64);
+    if (!pathState.path) {
+      if (pathState.finder.exhausted) {
+        // No route at all: fall back to direct steering so he keeps trying.
+        clearPath();
+        trackStuck(borya, state, tick, center);
+        steerToward(borya, center, speed);
+      } else {
+        // Path still computing: keep facing and nudging toward the target.
+        faceTarget(borya, targetPos);
+        steerToward(borya, center, speed);
+      }
+      return false;
+    }
+  }
+
+  const node = pathState.path[pathState.index];
+  if (!node) {
     clearPath();
     return false;
   }
@@ -137,7 +174,7 @@ function beginDelivery(borya, state, order, tick, source) {
     else if (source === "go_mining") sayText(borya, "I didn't find anything worth bringing back.", { cooldownKey: "mine_none_deliver" });
     return;
   }
-  state.activeOrder = { type: "deliver_loot", targetCount: 1, progress: 0, startedTick: tick, loot, source };
+  beginOrder(state, { type: "deliver_loot", targetCount: 1, progress: 0, startedTick: tick, loot, source });
   state.task = "deliver_loot";
   syncBoryaBehavior(borya, state);
   saveState();
@@ -212,40 +249,3 @@ export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
       const floorFarBelow = dim.getBlock({ x: fx, y: by - 3, z: fz });
 
       if (foot && foot.isSolid && !isPassable(foot)) {
-        if (isPassable(lower) && isPassable(upper)) obstacleAhead = true;
-        else wallAhead = true;
-        break;
-      }
-      // A missing walkable floor directly ahead means a ledge/gap.
-      if (!floorBelow || (!floorBelow.isSolid && !floorBelow.isLiquid)) {
-        gapAhead = true;
-        const far2 = dim.getBlock({ x: Math.floor(loc.x + nx * 2.0), y: by - 1, z: Math.floor(loc.z + nz * 2.0) });
-        if ((!far2 || (!far2.isSolid && !far2.isLiquid)) && (!floorFarBelow || (!floorFarBelow.isSolid && !floorFarBelow.isLiquid))) {
-          gapDeep = true;
-        }
-        break;
-      }
-    }
-
-    if (obstacleAhead) {
-      // One-block step: hop cleanly while grounded.
-      if (canJump) shouldJump = true;
-    } else if (wallAhead) {
-      // Two-block wall/trunk: choose the clearer side for a few ticks and slide around.
-      if (tick > detourUntilTick) {
-        const lx = -nz;
-        const lz = nx;
-        const leftFoot = dim.getBlock({ x: Math.floor(loc.x + lx * 0.9), y: by, z: Math.floor(loc.z + lz * 0.9) });
-        const leftHead = dim.getBlock({ x: Math.floor(loc.x + lx * 0.9), y: by + 1, z: Math.floor(loc.z + lz * 0.9) });
-        const rightFoot = dim.getBlock({ x: Math.floor(loc.x - lx * 0.9), y: by, z: Math.floor(loc.z - lz * 0.9) });
-        const rightHead = dim.getBlock({ x: Math.floor(loc.x - lx * 0.9), y: by + 1, z: Math.floor(loc.z - lz * 0.9) });
-        const leftClear = isPassable(leftFoot) && isPassable(leftHead);
-        const rightClear = isPassable(rightFoot) && isPassable(rightHead);
-        detourSign = leftClear && !rightClear ? 1 : !leftClear && rightClear ? -1 : (detourSign || 1);
-        detourUntilTick = tick + 18;
-      }
-      const sx = -nz * detourSign;
-      const sz = nx * detourSign;
-      nx = sx * 0.92 + nx * 0.08;
-      nz = sz * 0.92 + nz * 0.08;
-      const nLen = Math.sqrt(nx * nx + nz * nz) || 1;

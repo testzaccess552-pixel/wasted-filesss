@@ -1,4 +1,41 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+    const fx = Math.floor(loc.x + nx * ahead);
+    const fz = Math.floor(loc.z + nz * ahead);
+    candidates.push({ x: fx, y: by, z: fz });
+    candidates.push({ x: fx, y: by + 1, z: fz });
+  }
+  candidates.push({ x: bx, y: by + 2, z: bz });
+  candidates.push({ x: bx, y: by + 1, z: bz });
+
+  let broken = 0;
+  for (const p of candidates) {
+    if (broken >= 2) break;
+    if (targetPos && p.x === targetPos.x && p.y === targetPos.y && p.z === targetPos.z) continue;
+    try {
+      const blk = dim.getBlock(p);
+      if (!blk || !isBreakableByBorya(blk.typeId)) continue;
+      const key = Math.floor(p.x) + ',' + Math.floor(p.y) + ',' + Math.floor(p.z);
+      const sw = (stuckBreakSwings.get(key) || 0) + 1;
+      stuckBreakSwings.set(key, sw);
+      flashAction(borya, 1, SWING_TICKS);
+      playSwingFeedback(borya, p, 'dig.stone', 1.0);
+      if (sw < SWINGS_TO_BREAK) continue;
+      stuckBreakSwings.delete(key);
+      if (breakBlockAt(borya, state, p, state.activeOrder)) broken += 1;
+    } catch {}
+  }
+
+  if (broken > 0) {
+    stuckTracker.lastBreakTick = tick;
+    stuckTracker.count = 0;
+    say(borya, "stuck_dig", { cooldownTicks: 150 });
+    saveState();
+    return true;
+  }
+  return false;
+}
+
+function trackStuck(borya, state, tick, targetPos) {
   const loc = borya.location;
   if (!stuckTracker.initialized) {
     stuckTracker.x = loc.x;
@@ -212,40 +249,3 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
     }
     return false;
   };
-  if (!consumeItemFn(typeId, true)) {
-    return placementFail("no-item", typeId, `container=${container ? container.size : "null"} main=${state && state.gear ? state.gear.mainhand : "?"}`);
-  }
-
-  const cardinal = boryaCardinal(borya);
-  const fd = cardinal === "north" ? 2 : cardinal === "south" ? 3 : cardinal === "west" ? 4 : 5;
-  const attempts = [
-    { "minecraft:cardinal_direction": cardinal },
-    { "facing_direction": fd },
-    {}
-  ];
-  let permutation = null;
-  for (const states of attempts) {
-    try {
-      permutation = BlockPermutation.resolve(typeId, states);
-      if (permutation) break;
-    } catch { permutation = null; }
-  }
-  if (!permutation) return placementFail("no-permutation", typeId);
-
-  // Simulated-player placement: face the spot, place, then swing one tick later
-  // so the head has visibly tracked before the arm moves.
-  faceTarget(borya, pos);
-  showHeldItem(borya, typeId);
-
-  let placed = false;
-  try {
-    if (typeof target.setPermutation === "function") {
-      target.setPermutation(permutation);
-      placed = true;
-    }
-  } catch { placed = false; }
-  if (!placed) {
-    try { dim.setBlockType(cell, typeId); placed = true; } catch { return placementFail("set-failed", typeId); }
-  }
-
-  let after;

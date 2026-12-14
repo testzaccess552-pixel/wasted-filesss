@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ui.js lines 751-1000
+      try { noteEyeGift(state, chosen.item.typeId); } catch {}
       player.sendMessage(`\u00A7aGave ${formatItemName(chosen.item.typeId)} to Borya!`);
     }
   }
@@ -248,4 +249,3 @@ export async function openActionMenu(player, borya, state) {
   const form = new ActionFormData()
     .title("Actions")
     .body("Pick one of five actions. Borya carries it out immediately.")
-    .button("1. Come back to me", "textures/items/ender_pearl")

@@ -1,4 +1,41 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
+  if (!consumeItemFn(typeId, true)) {
+    return placementFail("no-item", typeId, `container=${container ? container.size : "null"} main=${state && state.gear ? state.gear.mainhand : "?"}`);
+  }
+
+  const cardinal = boryaCardinal(borya);
+  const fd = cardinal === "north" ? 2 : cardinal === "south" ? 3 : cardinal === "west" ? 4 : 5;
+  const attempts = [
+    { "minecraft:cardinal_direction": cardinal },
+    { "facing_direction": fd },
+    {}
+  ];
+  let permutation = null;
+  for (const states of attempts) {
+    try {
+      permutation = BlockPermutation.resolve(typeId, states);
+      if (permutation) break;
+    } catch { permutation = null; }
+  }
+  if (!permutation) return placementFail("no-permutation", typeId);
+
+  // Simulated-player placement: face the spot, place, then swing one tick later
+  // so the head has visibly tracked before the arm moves.
+  faceTarget(borya, pos);
+  showHeldItem(borya, typeId);
+
+  let placed = false;
+  try {
+    if (typeof target.setPermutation === "function") {
+      target.setPermutation(permutation);
+      placed = true;
+    }
+  } catch { placed = false; }
+  if (!placed) {
+    try { dim.setBlockType(cell, typeId); placed = true; } catch { return placementFail("set-failed", typeId); }
+  }
+
+  let after;
   try { after = dim.getBlock(cell); } catch { after = undefined; }
   if (!after || after.typeId !== typeId || (mustBeSolid && !after.isSolid)) {
     try { dim.setBlockType(cell, "minecraft:air"); } catch {}
@@ -212,40 +249,3 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
     trackStuck(borya, state, tick, center);
     steerToward(borya, center, speed);
     return false;
-  }
-
-  const key = posKey(targetPos);
-  if (pathState.targetKey !== key || !pathState.path) {
-    pathState.targetKey = key;
-    pathState.path = null;
-    pathState.index = 0;
-    pathState.finder = new BaritonePathFinder(
-      dim,
-      borya.location,
-      (node) => {
-        const c = { x: node.x + 0.5, y: node.y + 0.5, z: node.z + 0.5 };
-        return dist(c, center) <= REACH_APPROACH;
-      },
-      { goalPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z }, allowParkour: true }
-    );
-  }
-
-  if (!pathState.path) {
-    pathState.path = stepFinderInJob(pathState.finder, 64);
-    if (!pathState.path) {
-      if (pathState.finder.exhausted) {
-        // No route at all: fall back to direct steering so he keeps trying.
-        clearPath();
-        trackStuck(borya, state, tick, center);
-        steerToward(borya, center, speed);
-      } else {
-        // Path still computing: keep facing and nudging toward the target.
-        faceTarget(borya, targetPos);
-        steerToward(borya, center, speed);
-      }
-      return false;
-    }
-  }
-
-  const node = pathState.path[pathState.index];
-  if (!node) {

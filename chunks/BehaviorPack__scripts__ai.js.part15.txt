@@ -1,0 +1,132 @@
+# BehaviorPack/scripts/ai.js lines 3501-3631
+  }
+
+  const tod = world.getTimeOfDay();
+  const isNight = tod >= 12500 && tod <= 23500;
+  if (!state.fainted && !state.sleeping && !state.activeOrder) {
+    if ((isNight || state.tired) && state.bedPos && borya.dimension.id === state.bedDim) {
+      if (dist(borya.location, state.bedPos) <= 22 && !isAngry(state, tick)) {
+        state.sleeping = true;
+        state.sleepStartTick = tick;
+        state.task = "sleep";
+        syncBoryaBehavior(borya, state);
+        say(borya, "goodnight", { cooldownTicks: 600 });
+      }
+    } else if (isNight && !state.bedPos && state.trustReady) {
+      say(borya, "ask_bed_wanted", { cooldownTicks: 1200 });
+    }
+  }
+
+  if (!state.fainted && !state.sleeping && isRaining(borya.dimension)) {
+    say(borya, "rain_start", { cooldownTicks: 600 });
+  }
+
+  if (tick % 40 === 0) {
+    checkWallingTrap(borya, state, owner, tick);
+  }
+
+  if (!state.fainted && !state.sleeping) {
+    scanUndergroundEnvironment(borya, state, owner, tick);
+  }
+
+  if (tick % 600 === 0 && !state.fainted && !state.sleeping && !state.activeOrder) {
+    runAutonomousCrafting(borya, state, (k, o) => say(borya, k, o));
+  }
+
+  if (tick % 900 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && owner) {
+    if (isAngry(state, tick)) {
+      say(borya, "angry_refuse", { mad: true, cooldownTicks: 240 });
+    } else if (!state.borya.mineUnlocked && state.trustReady && !state.pendingQuestion && tod < 12000 && Math.random() < 0.45) {
+      state.pendingQuestion = {
+        id: "mine_invite",
+        prompt: "Wanna take Borya to a mine today?",
+        yesLabel: "Let's go",
+        noLabel: "No",
+        createdTick: tick
+      };
+      say(borya, "ask_mine_day", { cooldownTicks: 600 });
+    } else {
+      say(borya, "thought", { cooldownTicks: 600 });
+    }
+  }
+
+  if (tick % 400 === 0 && !state.fainted && !state.sleeping && !state.activeOrder && state.trustReady && !isAngry(state, tick)) {
+    if (tick - (state.lastIdleTalkTick ?? -9999) > 400) {
+      state.lastIdleTalkTick = tick;
+      say(borya, "mcfriend.idle", { cooldownTicks: 200 });
+    }
+  }
+
+  if (!state.fainted && !state.sleeping && !state.activeOrder) {
+    const ownerNearby = owner && owner.isValid && borya.isValid &&
+      owner.dimension.id === borya.dimension.id &&
+      dist(owner.location, borya.location) <= 32;
+    if (isAngry(state, tick)) state.task = "angry";
+    else if (state.mode === "follow" && ownerNearby) state.task = "follow";
+    else if (state.afk) state.task = "afk";
+    else if (!state.trustReady) state.task = "watching";
+    else if (state.mode === "follow") state.task = "follow";
+    else if (state.homePos && dist(borya.location, state.homePos) <= 10) state.task = "at_home";
+    else state.task = "idle";
+  }
+
+  if (tick % 100 === 0) {
+    saveState();
+  }
+}
+
+export function recoverBorya(player, teleportToPlayer = true) {
+  const state = getState();
+  if (state.leftForever) {
+    player.sendMessage("\u00A7cBorya left this world permanently after being walled in repeatedly.");
+    return false;
+  }
+
+  let borya = findBoryaEntity(state);
+  if (!borya) {
+    const spot = findSafeSpotNear(player.dimension, player.location);
+    try {
+      borya = player.dimension.spawnEntity(BORYA_ENTITY_ID, spot);
+      borya.addTag(BORYA_TAG);
+      borya.nameTag = "Borya";
+      const tame = borya.getComponent(EntityComponentTypes.Tameable);
+      if (tame) tame.tame(player);
+      state.entityId = borya.id;
+      state.spawnedOnce = true;
+    } catch {
+      player.sendMessage("\u00A7cCould not wake or summon Borya right here.");
+      return false;
+    }
+  }
+
+  const wasSleepingOrFainted = state.fainted || state.sleeping;
+  state.fainted = false;
+  state.sleeping = false;
+  state.tired = false;
+  state.activeOrder = null;
+  state.angryUntilTick = -1;
+  state.meatStolen = false;
+  state.mode = "follow";
+  state.task = "follow";
+  state.meters.energy = Math.max(state.meters.energy, 6.0);
+  state.meters.hunger = Math.max(state.meters.hunger, 5.0);
+
+  if (teleportToPlayer) {
+    const safe = findSafeSpotNear(player.dimension, player.location);
+    try {
+      borya.teleport(safe, { dimension: player.dimension });
+    } catch {}
+  }
+
+  syncBoryaBehavior(borya, state, true);
+  syncEquipmentVisual(borya, state);
+  saveState();
+
+  playBoryaSound(borya, "borya.calm");
+  player.sendMessage(
+    wasSleepingOrFainted
+      ? "\u00A7a" + (LANG["mcfriend.wake"] || "Borya woke up and is beside you!")
+      : "\u00A7aBorya is unstuck and following you!"
+  );
+  return true;
+}

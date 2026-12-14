@@ -41,7 +41,8 @@ import {
   isUnderground,
   giftReaction,
   dist,
-  noteEyeGift
+  noteEyeGift,
+  beginOrder
 } from "./ai.js";
 
 const EARLY_TRUST_REFUSALS = [
@@ -248,4 +249,3 @@ export async function openActionWheel(player) {
   }
 
   const nearby = borya && borya.isValid && borya.dimension.id === player.dimension.id && dist(borya.location, player.location) <= 18;
-  const tick = system.currentTick;

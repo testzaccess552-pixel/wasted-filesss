@@ -879,6 +879,8 @@ export function runAutonomousCrafting(borya, state, sayFn) {
     tablePos: null,
     actionTick: 0
   };
+  state.afk = false;
+  state.afkSinceTick = -9999;
   state.task = "craft_item";
   saveState();
   return true;

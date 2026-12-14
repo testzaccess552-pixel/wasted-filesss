@@ -1,4 +1,41 @@
 # BehaviorPack/scripts/ai.js lines 501-750
+  const riding = isRiding(borya);
+  if (wantSeat && !riding) {
+    if (state.seatEntityId) { unmountSeat(borya, state); }
+    mountSeat(borya, state);
+  } else if (!wantSeat && (riding || state.seatEntityId)) {
+    unmountSeat(borya, state);
+  }
+}
+
+export function syncBoryaBehavior(borya, state, force = false) {
+  if (!borya || !borya.isValid) return;
+  // Stay mode is the only state that seats Borya; everything else stands him up.
+  reconcileSeat(borya, state);
+  try {
+    const modeKey = state.fainted
+      ? "faint"
+      : state.sleeping
+      ? "sleep"
+      : state.activeOrder
+      ? "command"
+      : `${state.mode}|${state.tired ? "tired" : "ok"}`;
+
+    if (force || modeKey !== lastModeKey) {
+      lastModeKey = modeKey;
+      lastSprintFlag = false;
+      if (state.fainted) {
+        borya.triggerEvent("borya:set_faint");
+      } else if (state.sleeping) {
+        borya.triggerEvent("borya:set_sleep");
+      } else if (state.activeOrder) {
+        borya.triggerEvent("borya:set_command");
+      } else if (state.mode === "sit") {
+        borya.triggerEvent("borya:set_stay");
+      } else if (state.mode === "free") {
+        borya.triggerEvent("borya:set_free");
+      } else {
+        borya.triggerEvent("borya:set_follow");
       }
 
       if (!state.fainted && !state.sleeping) {
@@ -212,40 +249,3 @@ function giveGathered(borya, state, typeId, amount) {
     const stack = new ItemStack(typeId, amount);
     if (container) {
       const leftover = container.addItem(stack);
-      if (leftover) {
-        try { borya.dimension.spawnItem(leftover, borya.location); } catch {}
-      }
-    } else {
-      try { borya.dimension.spawnItem(stack, borya.location); } catch {}
-    }
-    refreshBagSummary(borya, state);
-  } catch {}
-}
-
-function addLoot(order, typeId, amount = 1) {
-  if (!order) return;
-  order.loot = order.loot || {};
-  order.loot[typeId] = (order.loot[typeId] || 0) + amount;
-}
-
-const IMPACT_TICK = 3;
-function breakBlockAt(borya, state, pos, trackOrder) {
-  try {
-    const blk = borya.dimension.getBlock(pos);
-    if (!blk || !isBreakableByBorya(blk.typeId)) return false;
-    // Strict reach: never break a block Borya cannot touch.
-    const center = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 };
-    if (dist(borya.location, center) > REACH_HARD) return false;
-    const typeId = blk.typeId;
-    const dim = borya.dimension;
-    const drop = blockDropFor(typeId);
-    if (state.gear.mainhand) showHeldItem(borya, state.gear.mainhand);
-    flashAction(borya, 1, SWING_TICKS);
-    // Break on the swing's impact frame, re-checking reach right before removal.
-    system.runTimeout(() => {
-      try {
-        if (!borya || !borya.isValid) return;
-        const still = dim.getBlock(pos);
-        if (!still || still.typeId !== typeId) return;
-        if (dist(borya.location, center) > REACH_HARD) return;
-        dim.setBlockType(pos, "minecraft:air");

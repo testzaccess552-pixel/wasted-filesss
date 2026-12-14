@@ -40,7 +40,8 @@ import {
   isUnderground,
   giftReaction,
   dist,
-  noteEyeGift
+  noteEyeGift,
+  beginOrder
 } from "./ai.js";
 
 const EARLY_TRUST_REFUSALS = [
@@ -427,7 +428,7 @@ export async function openActionWheel(player) {
   }
 
   if (choice === "recall") {
-    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "recall", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "recall";
     state.mode = "free";
     syncBoryaBehavior(borya, state);
@@ -447,7 +448,7 @@ export async function openActionWheel(player) {
       player.sendMessage("\u00A7eNo home set! Assign Borya's bed first.");
       return;
     }
-    state.activeOrder = { type: "go_home", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "go_home", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "go_home";
     saveState();
     say(borya, "go_home");
@@ -549,7 +550,7 @@ async function openAskSubmenu(player, borya, state) {
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} };
+    beginOrder(state, { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} });
     state.task = "chop_wood";
     syncBoryaBehavior(borya, state);
     saveState();
@@ -572,7 +573,7 @@ async function openAskSubmenu(player, borya, state) {
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} };
+    beginOrder(state, { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} });
     state.task = "go_mining";
     syncBoryaBehavior(borya, state);
     saveState();
@@ -586,7 +587,7 @@ async function openAskSubmenu(player, borya, state) {
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "find_food", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "find_food", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "find_food";
     syncBoryaBehavior(borya, state);
     saveState();
@@ -1029,7 +1030,7 @@ export async function openActionMenu(player, borya, state) {
   }
 
   if (res.selection === 0) {
-    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "recall", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "recall";
     state.mode = "free";
     syncBoryaBehavior(borya, state);
@@ -1046,7 +1047,7 @@ export async function openActionMenu(player, borya, state) {
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} };
+    beginOrder(state, { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} });
     state.task = "chop_wood";
     syncBoryaBehavior(borya, state);
     saveState();
@@ -1065,7 +1066,7 @@ export async function openActionMenu(player, borya, state) {
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} };
+    beginOrder(state, { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} });
     state.task = "go_mining";
     syncBoryaBehavior(borya, state);
     saveState();
@@ -1079,7 +1080,7 @@ export async function openActionMenu(player, borya, state) {
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "find_food", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "find_food", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "find_food";
     syncBoryaBehavior(borya, state);
     saveState();

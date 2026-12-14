@@ -1,4 +1,5 @@
-# BehaviorPack/scripts/ui.js lines 1001-1100
+# BehaviorPack/scripts/ui.js lines 1001-1101
+    .button("1. Come back to me", "textures/items/ender_pearl")
     .button("2. Chop wood", "textures/items/iron_axe")
     .button("3. Mine ore", "textures/items/iron_pickaxe")
     .button("4. Find food", "textures/items/beef_cooked")
@@ -30,7 +31,7 @@
   }
 
   if (res.selection === 0) {
-    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "recall", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "recall";
     state.mode = "free";
     syncBoryaBehavior(borya, state);
@@ -47,7 +48,7 @@
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} };
+    beginOrder(state, { type: "chop_wood", targetCount: 48, progress: 0, startedTick: tick, durationTicks: 1800, loot: {} });
     state.task = "chop_wood";
     syncBoryaBehavior(borya, state);
     saveState();
@@ -66,7 +67,7 @@
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} };
+    beginOrder(state, { type: "go_mining", targetCount: 24, progress: 0, startedTick: tick, durationTicks: 2400, loot: {} });
     state.task = "go_mining";
     syncBoryaBehavior(borya, state);
     saveState();
@@ -80,7 +81,7 @@
       return;
     }
     state.mode = "free";
-    state.activeOrder = { type: "find_food", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "find_food", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "find_food";
     syncBoryaBehavior(borya, state);
     saveState();

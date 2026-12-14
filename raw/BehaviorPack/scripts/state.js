@@ -1,4 +1,4 @@
-import { world } from "@minecraft/server";
+import { world, system } from "@minecraft/server";
 
 export const STATE_KEY = "borya:state_v1";
 export const PLAYER_BOOK_KEY = "borya:got_book_v1";
@@ -209,6 +209,65 @@ export function createDefaultState() {
   };
 }
 
+// Absolute tick fields saved by a previous session are meaningless after a
+// restart: system.currentTick resets to 0, so any saved "future" timestamp
+// silently blocks its subsystem (dialogue cooldowns, eye state machine, AFK).
+// Defaults of 0 mean "expired"; sentinel fields keep their -9999 form.
+const LOAD_TICK_DEFAULTS = {
+  lastOwnerSeenTick: 0,
+  lastIdleTalkTick: -9999,
+  lastWalledTick: -9999,
+  lastHuntedTick: -9999,
+  lastCraftGiftTick: -9999,
+  afkSinceTick: -9999,
+  sleepStartTick: 0,
+  faintStartTick: 0,
+  angryUntilTick: -1,
+  eyeBlinkStart: 0,
+  eyeBlinkUntil: 0,
+  eyeNextIdleBlink: 0,
+  eyeLastChangeTick: 0,
+  eyeStableSince: 0,
+  eyeStableCandidate: 0,
+  eyeAngryUntil: 0,
+  eyeStarstruckUntil: 0,
+  eyeHappyUntil: 0,
+  eyeSadUntil: 0,
+  eyeSlitUntil: 0,
+  eyeCuriousUntil: 0,
+  eyeCuriousCooldownUntil: 0,
+  eyeJustWokeUntil: 0,
+  eyePendingSince: 0,
+  eyeHitTick: 0
+};
+
+function sanitiseLoadedState(s) {
+  const now = system.currentTick;
+  const bad = v => typeof v !== "number" || !isFinite(v) || v < 0 || v > now;
+
+  // Cooldowns are per-session by nature - drop them all.
+  s.cooldowns = {};
+
+  for (const [key, def] of Object.entries(LOAD_TICK_DEFAULTS)) {
+    if (s[key] === undefined || bad(s[key])) s[key] = def;
+  }
+
+  // A mid-blink save would otherwise freeze processEyeTransition forever.
+  s.eyeTransitioning = false;
+  s.eyeQueued = -1;
+  s.eyePending = -1;
+  s.eyeIdleReturn = 0;
+  s.eyeTarget = typeof s.eye === "number" ? s.eye : 0;
+
+  // AFK never survives a restart.
+  s.afk = false;
+
+  if (s.pendingQuestion && typeof s.pendingQuestion === "object") {
+    if (bad(s.pendingQuestion.createdTick)) s.pendingQuestion.createdTick = now;
+  }
+  return s;
+}
+
 let cachedState = null;
 
 export function getState() {
@@ -230,6 +289,7 @@ export function getState() {
         marks: Array.isArray(parsed.marks) ? parsed.marks : [],
         answeredQuestions: Array.isArray(parsed.answeredQuestions) ? parsed.answeredQuestions : []
       };
+      sanitiseLoadedState(cachedState);
       return cachedState;
     }
   } catch (e) {

@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/main.js lines 251-500
+world.afterEvents.playerSpawn.subscribe((ev) => {
   const player = ev.player;
   if (!player || !player.isValid) return;
   system.runTimeout(() => {
@@ -38,6 +39,13 @@ world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
   if (!player || !player.isValid) return;
   const state = getState();
   const borya = findBoryaEntity(state);
+  // Whoever taps Borya becomes the owner: a stale ownerId would otherwise
+  // make her follow a disconnected or bot player.
+  if (state.ownerId !== player.id || state.ownerName !== player.name) {
+    state.ownerId = player.id;
+    state.ownerName = player.name;
+    saveState();
+  }
   try { noteEyeHappy(state, 60); } catch {}
 
   // Hand-over path: food in hand and not sneaking feeds Borya right now.
@@ -241,11 +249,3 @@ world.afterEvents.entityHurt.subscribe((ev) => {
           syncBoryaBehavior(borya, state);
           say(borya, "faint_fall", { mad: true, cooldownTicks: 100 });
         }
-      }
-    } catch {}
-    saveState();
-  }
-});
-
-// 11. Fight XP & Meat-theft tracking on entity death
-world.afterEvents.entityDie.subscribe((ev) => {

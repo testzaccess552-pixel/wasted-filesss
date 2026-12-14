@@ -236,6 +236,15 @@ let lastStepSoundTick = -9999;
 let lastSprintHopTick = -9999;
 let lastRotateTick = -9999;
 let manualMoveMode = false;
+let manualStallTicks = 0;
+
+/** Hand movement control back to the native AI (never leave set_manual dangling). */
+function releaseManualMove(borya) {
+  if (!manualMoveMode) return;
+  manualMoveMode = false;
+  manualStallTicks = 0;
+  try { borya.triggerEvent("borya:set_follow"); } catch {}
+}
 
 const stuckTracker = {
   x: 0, y: 0, z: 0,
@@ -314,14 +323,31 @@ export function findBoryaEntity(state) {
   return null;
 }
 
-export function getOwnerPlayer(state) {
+export function getOwnerPlayer(state, borya = null) {
   const players = world.getAllPlayers();
   if (players.length === 0) return null;
   if (state.ownerId) {
     const match = players.find(p => p.id === state.ownerId);
     if (match) return match;
   }
-  return players[0];
+  // The recorded owner is gone: pick whoever is actually near Borya, never
+  // an arbitrary connected client (a bot that never moves would capture her).
+  const ref = borya && borya.isValid ? borya : null;
+  if (!ref) return players[0];
+  try {
+    const dim = ref.dimension;
+    const here = ref.location;
+    const dist = p => {
+      if (p.dimension.id !== dim.id) return Infinity;
+      const l = p.location;
+      return Math.hypot(l.x - here.x, l.y - here.y, l.z - here.z);
+    };
+    const ranked = players.map(p => ({ p, d: dist(p) })).sort((a, b) => a.d - b.d);
+    if (ranked.length > 1 && !isFinite(ranked[0].d) && isFinite(ranked[1].d)) return ranked[1].p;
+    return ranked[0].p;
+  } catch {
+    return players[0];
+  }
 }
 
 export function playBoryaSound(borya, soundId) {
@@ -340,8 +366,19 @@ export function sayText(borya, text, opts = {}) {
   if (cdKey && state.cooldowns[cdKey] && tick < state.cooldowns[cdKey]) return;
   if (cdKey) state.cooldowns[cdKey] = tick + cooldownTicks;
 
-  const owner = getOwnerPlayer(state);
-  const targets = owner ? [owner] : world.getAllPlayers();
+  // Broadcast: everyone within 32 blocks, else everyone in the dimension.
+  let targets = [];
+  try {
+    const near = borya && borya.isValid
+      ? borya.dimension.getPlayers({ location: borya.location, maxDistance: 32 })
+      : [];
+    targets = near.length > 0
+      ? near
+      : (borya && borya.isValid ? borya.dimension.getPlayers() : world.getAllPlayers());
+  } catch {
+    const owner = getOwnerPlayer(state, borya);
+    targets = owner ? [owner] : world.getAllPlayers();
+  }
   const prefix = opts.mad ? "\u00A7c[Borya] \u00A7r" : "\u00A7e[Borya] \u00A7r";
 
   for (const p of targets) {
@@ -1636,7 +1673,7 @@ function beginDelivery(borya, state, order, tick, source) {
     else if (source === "go_mining") sayText(borya, "I didn't find anything worth bringing back.", { cooldownKey: "mine_none_deliver" });
     return;
   }
-  state.activeOrder = { type: "deliver_loot", targetCount: 1, progress: 0, startedTick: tick, loot, source };
+  beginOrder(state, { type: "deliver_loot", targetCount: 1, progress: 0, startedTick: tick, loot, source });
   state.task = "deliver_loot";
   syncBoryaBehavior(borya, state);
   saveState();
@@ -2048,6 +2085,17 @@ function finishOrder(borya, state, newTask = "idle") {
 }
 
 /**
+ * Starts an order. An active order is never "resting", so AFK is cleared here
+ * and the watcher's still-timer restarts from the order's first tick.
+ */
+export function beginOrder(state, order) {
+  state.activeOrder = { ...order, startedTick: order.startedTick ?? system.currentTick };
+  state.afk = false;
+  state.afkSinceTick = -9999;
+  return state.activeOrder;
+}
+
+/**
  * Finds a spot for the crafting table that Borya can really use: the cell and
  * the cell above must be free, the ground must be solid, and there must be a
  * standable cell nearby with a clear line of sight to the table.
@@ -2237,9 +2285,30 @@ function stepCraftingOrder(borya, state, order, tick) {
   finishOrder(borya, state, "idle");
 }
 
+const ORDER_TIMEOUT_TICKS = {
+  go_mining: 2400,
+  chop_wood: 2400,
+  recall: 1600,
+  go_home: 1600,
+  deliver_loot: 1600,
+  find_food: 1600,
+  craft_item: 1600
+};
+
 function stepActiveOrder(borya, state, tick) {
   const order = state.activeOrder;
   if (!order) return;
+
+  // Hard timeout per order type: a stuck path or missing target must not pin
+  // Borya in one place forever.
+  const limit = ORDER_TIMEOUT_TICKS[order.type];
+  if (limit && tick - (order.startedTick ?? tick) > limit) {
+    if (order.type === "craft_item") cancelCraftingOrder(borya, state, order);
+    if (order.loot) dropLoot(borya, state, order.loot);
+    finishOrder(borya, state, "idle");
+    say(borya, "out_of_reach", { cooldownTicks: 300 });
+    return;
+  }
 
   if (state.fainted || state.sleeping || isAngry(state, tick)) {
     if (order.type === "craft_item") cancelCraftingOrder(borya, state, order);
@@ -2533,7 +2602,19 @@ function stepActiveOrder(borya, state, tick) {
         } catch {}
       }
     });
-    if (!broke) return;
+    if (!broke) {
+      // A swing cycle that never breaks the ore means the target is unreachable
+      // or invalid: give up after 3 in a row instead of standing there forever.
+      order.failedSwings = (order.failedSwings || 0) + 1;
+      if (order.failedSwings >= 3) {
+        sayText(borya, "I can't get a clean swing at that ore. Let's find another spot.", {
+          cooldownKey: "mine_give_up"
+        });
+        finishOrder(borya, state, "idle");
+      }
+      return;
+    }
+    order.failedSwings = 0;
     order.targetPos = null;
 
     if (order.progress >= order.targetCount || tick - order.startedTick >= mineDeadline) {
@@ -2609,9 +2690,19 @@ export function tickBoryaMove(tick) {
   // In Follow mode: drive at the player's real walk/sprint speed so Borya never
   // falls behind, while native pathfinding still handles tight spaces up close.
   if (state.mode === "follow" && !state.fainted && !state.sleeping && !state.tired && !isAngry(state, tick)) {
-    const owner = getOwnerPlayer(state);
-    if (!owner || !owner.isValid || owner.dimension.id !== borya.dimension.id) return;
-    if (owner.location.y < 52 && !state.borya.mineUnlocked) return;
+    const owner = getOwnerPlayer(state, borya);
+    if (!owner || !owner.isValid || owner.dimension.id !== borya.dimension.id) {
+      // Unreachable owner: never leave borya:set_manual active with no steering.
+      releaseManualMove(borya);
+      return;
+    }
+    if (owner.location.y < 52 && !state.borya.mineUnlocked) {
+      releaseManualMove(borya);
+      return;
+    }
+    if (dist(borya.location, owner.location) > 48) {
+      releaseManualMove(borya);
+    }
 
     const dOwner = dist(borya.location, owner.location);
     if (dOwner <= 2.2) return;
@@ -2687,13 +2778,19 @@ export function tickBoryaMove(tick) {
 
     // Task 2: while the script steers manually, gate native follow_owner /
     // random_stroll off; restore native AI once Borya is close (hysteresis).
+    // manualStallTicks is the escape hatch: no steering for 40 ticks in a row
+    // means the manual mode is stuck, so hand control back to native AI.
     const needManual = (wantSprint && dOwner > 4.0) || dOwner > 7.0;
+    const steered = (wantSprint && dOwner > 4.0) || dOwner > 7.0 || (stalled && dOwner > 2.5);
     if (!manualMoveMode && needManual) {
       manualMoveMode = true;
+      manualStallTicks = 0;
       try { borya.triggerEvent("borya:set_manual"); } catch {}
     } else if (manualMoveMode && dOwner < 3.5) {
-      manualMoveMode = false;
-      try { borya.triggerEvent("borya:set_follow"); } catch {}
+      releaseManualMove(borya);
+    } else if (manualMoveMode) {
+      manualStallTicks = steered ? 0 : manualStallTicks + 1;
+      if (manualStallTicks >= 40) releaseManualMove(borya);
     }
 
     if ((wantSprint && dOwner > 4.0) || dOwner > 7.0 || (stalled && dOwner > 2.5)) {
@@ -2734,13 +2831,22 @@ const EYE_COOL_ITEMS = new Set([
 let lastEyeWritten = -1;
 let lastEyeWrittenId = null;
 let lastEyeWriteTick = -9999;
+let eyeWriteRetry = false;
 function writeEye(borya, state, value, force = false) {
   if (lastEyeWrittenId !== borya.id) { lastEyeWrittenId = borya.id; lastEyeWritten = -1; lastEyeWriteTick = -9999; }
   const tick = system.currentTick;
-  if (!force && lastEyeWritten === value && tick - lastEyeWriteTick < 20) return;
-  lastEyeWritten = value;
-  lastEyeWriteTick = tick;
-  try { borya.setProperty("borya:eye", value); } catch {}
+  const retry = eyeWriteRetry;
+  if (!force && !retry && lastEyeWritten === value && tick - lastEyeWriteTick < 20) return;
+  try {
+    borya.setProperty("borya:eye", value);
+    lastEyeWritten = value;
+    lastEyeWriteTick = tick;
+    eyeWriteRetry = false;
+  } catch {
+    // Property writes can fail transiently (entity unloading mid-tick);
+    // keep the frame so the next tick re-applies it instead of freezing.
+    eyeWriteRetry = true;
+  }
 }
 function startEyeTransition(borya, state, tick, target, idle = false) {
   state.eyeTransitioning = true;
@@ -2768,6 +2874,18 @@ export function requestEye(borya, state, target) {
 function processEyeTransition(borya, state, tick) {
   if (!state.eyeTransitioning) return;
   const elapsed = tick - state.eyeBlinkStart;
+  // Saved mid-blink across a restart (eyeBlinkStart from another session) or a
+  // stale start: finish the transition instead of rendering a frozen frame.
+  if (!isFinite(elapsed) || elapsed < 0 || elapsed > 20) {
+    const final = state.eyeQueued >= 0 ? state.eyeQueued : (state.eyeTarget ?? EYE_NORMAL);
+    state.eyeTransitioning = false;
+    state.eyeQueued = -1;
+    state.eye = final;
+    state.eyeLastChangeTick = tick;
+    state.eyeNextIdleBlink = tick + 30;
+    writeEye(borya, state, final, true);
+    return;
+  }
   let frame;
   if (elapsed <= 0) frame = EYE_BLINK1;
   else if (elapsed <= 1) frame = EYE_BLINK2;
@@ -2911,7 +3029,7 @@ export function evaluateEye(borya, state, tick) {
   const stable = !state.eyeTransitioning && state.eye !== EYE_CLOSED &&
                  (state.eye > EYE_BLINK3 || state.eye === EYE_NORMAL);
   if (stable && candidate === state.eye && tick >= (state.eyeNextIdleBlink || 0)) {
-    state.eyeNextIdleBlink = tick + 50 + Math.floor(Math.random() * 40);
+    state.eyeNextIdleBlink = Math.max(state.eyeNextIdleBlink || 0, tick + 50 + Math.floor(Math.random() * 40));
     startEyeTransition(borya, state, tick, state.eye, true);
     return;
   }
@@ -3237,6 +3355,19 @@ export function tickAmbience(borya, state, tick) {
 export function tickAfkWatch(borya, state, owner, tick) {
   if (!owner || !owner.isValid) return;
   if (tick % 5 !== 0) return;
+  // Only ever watch the recorded owner (or the nearest player): a connected
+  // bot that never moves would otherwise keep Borya "watching" forever.
+  if (state.ownerId && owner.id !== state.ownerId) return;
+  // Working, not resting: an order or a walk to the player is not AFK.
+  if (state.activeOrder) {
+    if (state.afk) {
+      state.afk = false;
+      state.afkSinceTick = -9999;
+    }
+    afkState.lastPos = { x: owner.location.x, y: owner.location.y, z: owner.location.z };
+    afkState.lastMoveTick = tick;
+    return;
+  }
 
   if (!afkState.lastPos) {
     afkState.lastPos = { x: owner.location.x, y: owner.location.y, z: owner.location.z };
@@ -3254,7 +3385,7 @@ export function tickAfkWatch(borya, state, owner, tick) {
     }
     return;
   }
-  if (!state.afk && tick - afkState.lastMoveTick > 200) {
+  if (!state.afk && tick - afkState.lastMoveTick > 1200) {
     state.afk = true;
     state.afkSinceTick = tick;
     saveState();
@@ -3426,7 +3557,11 @@ export function tickBoryaSlow(tick) {
   }
 
   if (!state.fainted && !state.sleeping && !state.activeOrder) {
+    const ownerNearby = owner && owner.isValid && borya.isValid &&
+      owner.dimension.id === borya.dimension.id &&
+      dist(owner.location, borya.location) <= 32;
     if (isAngry(state, tick)) state.task = "angry";
+    else if (state.mode === "follow" && ownerNearby) state.task = "follow";
     else if (state.afk) state.task = "afk";
     else if (!state.trustReady) state.task = "watching";
     else if (state.mode === "follow") state.task = "follow";

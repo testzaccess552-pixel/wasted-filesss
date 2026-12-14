@@ -53,7 +53,8 @@ import {
   noteEyeSlit,
   noteEyeCurious,
   noteEyeHappy,
-  noteEyeBreak
+  noteEyeBreak,
+  beginOrder
 } from "./ai.js";
 import {
   openCompanionHub,
@@ -148,7 +149,7 @@ function handleCommandAction(player, action) {
       return;
     }
     if (borya) {
-      state.activeOrder = { type: "go_home", targetCount: 1, progress: 0, startedTick: system.currentTick };
+      beginOrder(state, { type: "go_home", targetCount: 1, progress: 0, startedTick: system.currentTick });
       state.task = "go_home";
       saveState();
       say(borya, "go_home");
@@ -166,7 +167,7 @@ function handleCommandAction(player, action) {
       player.sendMessage("\u00A7eBorya is in another dimension right now.");
       return;
     }
-    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: system.currentTick };
+    beginOrder(state, { type: "recall", targetCount: 1, progress: 0, startedTick: system.currentTick });
     state.task = "recall";
     state.mode = "free";
     syncBoryaBehavior(borya, state);
@@ -248,4 +249,3 @@ try {
 } catch {}
 
 // 4. Player spawn: give guide book & spawn Borya automatically
-world.afterEvents.playerSpawn.subscribe((ev) => {

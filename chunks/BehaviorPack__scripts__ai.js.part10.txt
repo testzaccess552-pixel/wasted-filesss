@@ -1,4 +1,73 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+      if (order.source === "gift") state.lastCraftGiftTick = tick;
+      say(borya, order.source === "gift" ? "craft_gift_player" : "crafted_item", {
+        vars: { item: formatItemName(order.itemId) },
+        cooldownTicks: 300
+      });
+    } else {
+      say(borya, "craft_table_fail", { cooldownTicks: 300 });
+    }
+    order.stage = "break";
+    order.actionTick = tick;
+    order.breakSwings = 0;
+    return;
+  }
+
+  if (order.stage === "break") {
+    // Physically break the table with repeated swings, then take it back.
+    if (tick - order.actionTick < SWING_INTERVAL) return;
+    order.actionTick = tick;
+    order.breakSwings = (order.breakSwings || 0) + 1;
+    flashAction(borya, 1, SWING_TICKS);
+    playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
+    if (order.breakSwings < SWINGS_TO_BREAK) return;
+    try {
+      const finalTable = dim.getBlock(order.tablePos);
+      if (finalTable && finalTable.typeId === "minecraft:crafting_table") {
+        dim.setBlockType(order.tablePos, "minecraft:air");
+        try { dim.playSound("dig.wood", order.tablePos, { volume: 0.8, pitch: 1.0 }); } catch {}
+        putCraftingTableBack(borya, state);
+      }
+    } catch {}
+    finishOrder(borya, state, "idle");
+    return;
+  }
+
+  finishOrder(borya, state, "idle");
+}
+
+const ORDER_TIMEOUT_TICKS = {
+  go_mining: 2400,
+  chop_wood: 2400,
+  recall: 1600,
+  go_home: 1600,
+  deliver_loot: 1600,
+  find_food: 1600,
+  craft_item: 1600
+};
+
+function stepActiveOrder(borya, state, tick) {
+  const order = state.activeOrder;
+  if (!order) return;
+
+  // Hard timeout per order type: a stuck path or missing target must not pin
+  // Borya in one place forever.
+  const limit = ORDER_TIMEOUT_TICKS[order.type];
+  if (limit && tick - (order.startedTick ?? tick) > limit) {
+    if (order.type === "craft_item") cancelCraftingOrder(borya, state, order);
+    if (order.loot) dropLoot(borya, state, order.loot);
+    finishOrder(borya, state, "idle");
+    say(borya, "out_of_reach", { cooldownTicks: 300 });
+    return;
+  }
+
+  if (state.fainted || state.sleeping || isAngry(state, tick)) {
+    if (order.type === "craft_item") cancelCraftingOrder(borya, state, order);
+    finishOrder(borya, state, state.fainted ? "faint" : state.sleeping ? "sleep" : "angry");
+    return;
+  }
+
+  syncBoryaBehavior(borya, state);
 
   const dim = borya.dimension;
   const loc = borya.location;
@@ -180,72 +249,3 @@
     return;
   }
 
-  if (order.type === "go_mining") {
-    if (state.tired) {
-      if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
-      say(borya, "mine_tired_stop");
-      finishOrder(borya, state, "idle");
-      return;
-    }
-    state.task = "go_mining";
-    const mineDeadline = order.durationTicks || 2400;
-    if (tick - order.startedTick >= mineDeadline) {
-      beginDelivery(borya, state, order, tick, "go_mining");
-      return;
-    }
-    const pickTier = getPickaxeTierLimit(state);
-
-    let targetPos = order.targetPos;
-    if (targetPos) {
-      try {
-        const cur = dim.getBlock(targetPos);
-        const ore = cur ? ORE_BLOCKS[cur.typeId] : null;
-        if (!ore || ore.tier > pickTier) targetPos = null;
-      } catch {
-        targetPos = null;
-      }
-    }
-    if (!targetPos) {
-      if (order.lastScanTick && tick - order.lastScanTick < 10) return;
-      order.lastScanTick = tick;
-      const found = findNearestBlock(dim, loc, 4, 8, b => {
-        const ore = ORE_BLOCKS[b.typeId];
-        return ore && ore.tier <= pickTier;
-      });
-      if (!found) {
-        if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
-        sayText(borya, "I don't see any ores I can mine right here — lead me closer to a vein!", {
-          cooldownKey: "mine_no_vein"
-        });
-        finishOrder(borya, state, "idle");
-        return;
-      }
-      // Lava safety check around ore
-      const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-      for (const [dx, dy, dz] of dirs) {
-        try {
-          const adj = dim.getBlock({ x: found.pos.x + dx, y: found.pos.y + dy, z: found.pos.z + dz });
-          if (adj && adj.typeId.includes("lava")) {
-            say(borya, "mine_ore_lava_near", { vars: { ore: ORE_BLOCKS[found.block.typeId].name, where: "right beside it" } });
-            finishOrder(borya, state, "idle");
-            return;
-          }
-        } catch {}
-      }
-      targetPos = found.pos;
-      order.targetPos = targetPos;
-    }
-
-    const centerTarget = { x: targetPos.x + 0.5, y: targetPos.y, z: targetPos.z + 0.5 };
-    if (!approachTarget(borya, state, targetPos, tick)) {
-      say(borya, "out_of_reach", { cooldownTicks: 600 });
-      if (tryBuildReachStep(borya, state, centerTarget, tick)) return;
-      return;
-    }
-
-    const broke = runBreakCycle(borya, state, order, targetPos, tick, {
-      holdItem: state.gear.mainhand,
-      toolKind: "pickaxe",
-      expectType: "ore",
-      sound: "dig.stone",
-      hardness: getMiningHardness(getBlockSafe(dim, targetPos)?.typeId),

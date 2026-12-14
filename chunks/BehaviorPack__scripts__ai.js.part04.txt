@@ -1,4 +1,41 @@
 # BehaviorPack/scripts/ai.js lines 751-1000
+      if (leftover) {
+        try { borya.dimension.spawnItem(leftover, borya.location); } catch {}
+      }
+    } else {
+      try { borya.dimension.spawnItem(stack, borya.location); } catch {}
+    }
+    refreshBagSummary(borya, state);
+  } catch {}
+}
+
+function addLoot(order, typeId, amount = 1) {
+  if (!order) return;
+  order.loot = order.loot || {};
+  order.loot[typeId] = (order.loot[typeId] || 0) + amount;
+}
+
+const IMPACT_TICK = 3;
+function breakBlockAt(borya, state, pos, trackOrder) {
+  try {
+    const blk = borya.dimension.getBlock(pos);
+    if (!blk || !isBreakableByBorya(blk.typeId)) return false;
+    // Strict reach: never break a block Borya cannot touch.
+    const center = { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 };
+    if (dist(borya.location, center) > REACH_HARD) return false;
+    const typeId = blk.typeId;
+    const dim = borya.dimension;
+    const drop = blockDropFor(typeId);
+    if (state.gear.mainhand) showHeldItem(borya, state.gear.mainhand);
+    flashAction(borya, 1, SWING_TICKS);
+    // Break on the swing's impact frame, re-checking reach right before removal.
+    system.runTimeout(() => {
+      try {
+        if (!borya || !borya.isValid) return;
+        const still = dim.getBlock(pos);
+        if (!still || still.typeId !== typeId) return;
+        if (dist(borya.location, center) > REACH_HARD) return;
+        dim.setBlockType(pos, "minecraft:air");
         dim.playSound("dig.stone", pos, { volume: 0.7, pitch: 1.0 });
         if (drop) {
           giveGathered(borya, state, drop, 1);
@@ -212,40 +249,3 @@ function tryBreakAround(borya, state, tick, targetPos) {
 
   const candidates = [];
   for (const ahead of [1.0, 0.6]) {
-    const fx = Math.floor(loc.x + nx * ahead);
-    const fz = Math.floor(loc.z + nz * ahead);
-    candidates.push({ x: fx, y: by, z: fz });
-    candidates.push({ x: fx, y: by + 1, z: fz });
-  }
-  candidates.push({ x: bx, y: by + 2, z: bz });
-  candidates.push({ x: bx, y: by + 1, z: bz });
-
-  let broken = 0;
-  for (const p of candidates) {
-    if (broken >= 2) break;
-    if (targetPos && p.x === targetPos.x && p.y === targetPos.y && p.z === targetPos.z) continue;
-    try {
-      const blk = dim.getBlock(p);
-      if (!blk || !isBreakableByBorya(blk.typeId)) continue;
-      const key = Math.floor(p.x) + ',' + Math.floor(p.y) + ',' + Math.floor(p.z);
-      const sw = (stuckBreakSwings.get(key) || 0) + 1;
-      stuckBreakSwings.set(key, sw);
-      flashAction(borya, 1, SWING_TICKS);
-      playSwingFeedback(borya, p, 'dig.stone', 1.0);
-      if (sw < SWINGS_TO_BREAK) continue;
-      stuckBreakSwings.delete(key);
-      if (breakBlockAt(borya, state, p, state.activeOrder)) broken += 1;
-    } catch {}
-  }
-
-  if (broken > 0) {
-    stuckTracker.lastBreakTick = tick;
-    stuckTracker.count = 0;
-    say(borya, "stuck_dig", { cooldownTicks: 150 });
-    saveState();
-    return true;
-  }
-  return false;
-}
-
-function trackStuck(borya, state, tick, targetPos) {

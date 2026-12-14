@@ -1,4 +1,41 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+        if (isPassable(lower) && isPassable(upper)) obstacleAhead = true;
+        else wallAhead = true;
+        break;
+      }
+      // A missing walkable floor directly ahead means a ledge/gap.
+      if (!floorBelow || (!floorBelow.isSolid && !floorBelow.isLiquid)) {
+        gapAhead = true;
+        const far2 = dim.getBlock({ x: Math.floor(loc.x + nx * 2.0), y: by - 1, z: Math.floor(loc.z + nz * 2.0) });
+        if ((!far2 || (!far2.isSolid && !far2.isLiquid)) && (!floorFarBelow || (!floorFarBelow.isSolid && !floorFarBelow.isLiquid))) {
+          gapDeep = true;
+        }
+        break;
+      }
+    }
+
+    if (obstacleAhead) {
+      // One-block step: hop cleanly while grounded.
+      if (canJump) shouldJump = true;
+    } else if (wallAhead) {
+      // Two-block wall/trunk: choose the clearer side for a few ticks and slide around.
+      if (tick > detourUntilTick) {
+        const lx = -nz;
+        const lz = nx;
+        const leftFoot = dim.getBlock({ x: Math.floor(loc.x + lx * 0.9), y: by, z: Math.floor(loc.z + lz * 0.9) });
+        const leftHead = dim.getBlock({ x: Math.floor(loc.x + lx * 0.9), y: by + 1, z: Math.floor(loc.z + lz * 0.9) });
+        const rightFoot = dim.getBlock({ x: Math.floor(loc.x - lx * 0.9), y: by, z: Math.floor(loc.z - lz * 0.9) });
+        const rightHead = dim.getBlock({ x: Math.floor(loc.x - lx * 0.9), y: by + 1, z: Math.floor(loc.z - lz * 0.9) });
+        const leftClear = isPassable(leftFoot) && isPassable(leftHead);
+        const rightClear = isPassable(rightFoot) && isPassable(rightHead);
+        detourSign = leftClear && !rightClear ? 1 : !leftClear && rightClear ? -1 : (detourSign || 1);
+        detourUntilTick = tick + 18;
+      }
+      const sx = -nz * detourSign;
+      const sz = nx * detourSign;
+      nx = sx * 0.92 + nx * 0.08;
+      nz = sz * 0.92 + nz * 0.08;
+      const nLen = Math.sqrt(nx * nx + nz * nz) || 1;
       nx /= nLen;
       nz /= nLen;
 
@@ -212,40 +249,3 @@ export function handleBoryaDroppedItems(borya, state, tick) {
       if (state.meters.hunger < 8.5) {
         feedBoryaFromBag(borya, state);
       }
-      // Just handed over: eat it now instead of letting it sit in the bag.
-      // One bite normally, two when starving, so a whole stack is never eaten.
-      const maxBites = state.meters.hunger < 4 ? 2 : 1;
-      for (let bite = 0; bite < maxBites; bite++) {
-        if (!feedBoryaFromBag(borya, state)) break;
-      }
-    } else if (res.perm.category === "pickaxe") {
-      say(borya, "gift_pickaxe_thanks", { cooldownTicks: 60 });
-    } else if (res.perm.category === "axe") {
-      say(borya, "gift_axe_thanks", { cooldownTicks: 60 });
-    } else if (res.perm.category === "sword" || res.perm.category === "armor" || res.perm.category === "bow" || res.perm.category === "shield") {
-      say(borya, "fight_gear_got", { cooldownTicks: 60 });
-    } else {
-      const reaction = giftReaction(typeId);
-      say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 80 });
-    }
-    state.meters.relationship = clampMeter(state.meters.relationship + 0.25);
-    saveState();
-  }
-}
-
-export function feedBoryaFromBag(borya, state) {
-  const container = getBoryaContainer(borya);
-  if (!container) return false;
-  let bestIdx = -1;
-  let bestVal = 0;
-  for (let i = 0; i < container.size; i++) {
-    const it = container.getItem(i);
-    if (!it) continue;
-    const val = FOOD_VALUES[it.typeId] || 0;
-    if (val > bestVal) {
-      bestVal = val;
-      bestIdx = i;
-    }
-  }
-  if (bestIdx === -1) return false;
-

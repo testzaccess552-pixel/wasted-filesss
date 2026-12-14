@@ -1,4 +1,5 @@
 # BehaviorPack/scripts/ui.js lines 251-500
+  const tick = system.currentTick;
 
   const actions = [];
   const form = new ActionFormData()
@@ -178,7 +179,7 @@
   }
 
   if (choice === "recall") {
-    state.activeOrder = { type: "recall", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "recall", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "recall";
     state.mode = "free";
     syncBoryaBehavior(borya, state);
@@ -198,7 +199,7 @@
       player.sendMessage("\u00A7eNo home set! Assign Borya's bed first.");
       return;
     }
-    state.activeOrder = { type: "go_home", targetCount: 1, progress: 0, startedTick: tick };
+    beginOrder(state, { type: "go_home", targetCount: 1, progress: 0, startedTick: tick });
     state.task = "go_home";
     saveState();
     say(borya, "go_home");
@@ -248,4 +249,3 @@
         }
       }
       return;
-    }

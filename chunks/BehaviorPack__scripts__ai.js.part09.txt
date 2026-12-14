@@ -1,4 +1,41 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+      // Just handed over: eat it now instead of letting it sit in the bag.
+      // One bite normally, two when starving, so a whole stack is never eaten.
+      const maxBites = state.meters.hunger < 4 ? 2 : 1;
+      for (let bite = 0; bite < maxBites; bite++) {
+        if (!feedBoryaFromBag(borya, state)) break;
+      }
+    } else if (res.perm.category === "pickaxe") {
+      say(borya, "gift_pickaxe_thanks", { cooldownTicks: 60 });
+    } else if (res.perm.category === "axe") {
+      say(borya, "gift_axe_thanks", { cooldownTicks: 60 });
+    } else if (res.perm.category === "sword" || res.perm.category === "armor" || res.perm.category === "bow" || res.perm.category === "shield") {
+      say(borya, "fight_gear_got", { cooldownTicks: 60 });
+    } else {
+      const reaction = giftReaction(typeId);
+      say(borya, reaction.key, { ...reaction.opts, cooldownTicks: 80 });
+    }
+    state.meters.relationship = clampMeter(state.meters.relationship + 0.25);
+    saveState();
+  }
+}
+
+export function feedBoryaFromBag(borya, state) {
+  const container = getBoryaContainer(borya);
+  if (!container) return false;
+  let bestIdx = -1;
+  let bestVal = 0;
+  for (let i = 0; i < container.size; i++) {
+    const it = container.getItem(i);
+    if (!it) continue;
+    const val = FOOD_VALUES[it.typeId] || 0;
+    if (val > bestVal) {
+      bestVal = val;
+      bestIdx = i;
+    }
+  }
+  if (bestIdx === -1) return false;
+
   const chosen = container.getItem(bestIdx);
   if (chosen.amount <= 1) container.setItem(bestIdx, undefined);
   else {
@@ -46,6 +83,17 @@ function finishOrder(borya, state, newTask = "idle") {
   state.task = newTask;
   syncBoryaBehavior(borya, state);
   saveState();
+}
+
+/**
+ * Starts an order. An active order is never "resting", so AFK is cleared here
+ * and the watcher's still-timer restarts from the order's first tick.
+ */
+export function beginOrder(state, order) {
+  state.activeOrder = { ...order, startedTick: order.startedTick ?? system.currentTick };
+  state.afk = false;
+  state.afkSinceTick = -9999;
+  return state.activeOrder;
 }
 
 /**
@@ -201,51 +249,3 @@ function stepCraftingOrder(borya, state, order, tick) {
     const owner = order.source === "gift" ? getOwnerPlayer(state) : null;
     const ok = craftGoalAtTable(borya, state, order.itemId, owner);
     if (ok) {
-      if (order.source === "gift") state.lastCraftGiftTick = tick;
-      say(borya, order.source === "gift" ? "craft_gift_player" : "crafted_item", {
-        vars: { item: formatItemName(order.itemId) },
-        cooldownTicks: 300
-      });
-    } else {
-      say(borya, "craft_table_fail", { cooldownTicks: 300 });
-    }
-    order.stage = "break";
-    order.actionTick = tick;
-    order.breakSwings = 0;
-    return;
-  }
-
-  if (order.stage === "break") {
-    // Physically break the table with repeated swings, then take it back.
-    if (tick - order.actionTick < SWING_INTERVAL) return;
-    order.actionTick = tick;
-    order.breakSwings = (order.breakSwings || 0) + 1;
-    flashAction(borya, 1, SWING_TICKS);
-    playSwingFeedback(borya, order.tablePos, "dig.wood", 1.0);
-    if (order.breakSwings < SWINGS_TO_BREAK) return;
-    try {
-      const finalTable = dim.getBlock(order.tablePos);
-      if (finalTable && finalTable.typeId === "minecraft:crafting_table") {
-        dim.setBlockType(order.tablePos, "minecraft:air");
-        try { dim.playSound("dig.wood", order.tablePos, { volume: 0.8, pitch: 1.0 }); } catch {}
-        putCraftingTableBack(borya, state);
-      }
-    } catch {}
-    finishOrder(borya, state, "idle");
-    return;
-  }
-
-  finishOrder(borya, state, "idle");
-}
-
-function stepActiveOrder(borya, state, tick) {
-  const order = state.activeOrder;
-  if (!order) return;
-
-  if (state.fainted || state.sleeping || isAngry(state, tick)) {
-    if (order.type === "craft_item") cancelCraftingOrder(borya, state, order);
-    finishOrder(borya, state, state.fainted ? "faint" : state.sleeping ? "sleep" : "angry");
-    return;
-  }
-
-  syncBoryaBehavior(borya, state);

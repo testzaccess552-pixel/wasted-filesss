@@ -237,15 +237,15 @@ let lastStepSoundTick = -9999;
 let lastSprintHopTick = -9999;
 let lastRotateTick = -9999;
 let manualMoveMode = false;
+let manualStallTicks = 0;
+
+/** Hand movement control back to the native AI (never leave set_manual dangling). */
+function releaseManualMove(borya) {
+  if (!manualMoveMode) return;
+  manualMoveMode = false;
+  manualStallTicks = 0;
+  try { borya.triggerEvent("borya:set_follow"); } catch {}
+}
 
 const stuckTracker = {
   x: 0, y: 0, z: 0,
-  count: 0,
-  lastBreakTick: -9999,
-  lastPillarTick: -9999,
-  initialized: false
-};
-
-export function setCachedWeather(w) {
-  weatherState = w;
-}
