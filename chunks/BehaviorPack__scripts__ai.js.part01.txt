@@ -93,6 +93,27 @@ export const HOSTILE_MOBS = new Set([
 
 export const LOG_BLOCKS = new Set([...LOG_ITEMS]);
 
+// Fight XP per kill: the mob WEIGHT from FightProgress.java, not a flat 1.
+// Anything hostile that is not listed here is worth 50.
+export const FIGHT_XP_WEIGHTS = {
+  "minecraft:zombie": 6, "minecraft:husk": 6, "minecraft:drowned": 6,
+  "minecraft:zombie_baby": 8,
+  "minecraft:skeleton": 6, "minecraft:stray": 6, "minecraft:bogged": 6,
+  "minecraft:cave_spider": 8,
+  "minecraft:spider": 4, "minecraft:wolf": 4,
+  "minecraft:slime": 2,
+  "minecraft:silverfish": 2, "minecraft:endermite": 2, "minecraft:goat": 2,
+  "minecraft:witch": 16, "minecraft:polar_bear": 16, "minecraft:guardian": 16,
+  "minecraft:zombified_piglin": 16, "minecraft:vex": 16,
+  "minecraft:vindicator": 30, "minecraft:enderman": 30, "minecraft:evoker": 30,
+  "minecraft:iron_golem": 5
+};
+// Never worth fighting: no XP even if one dies nearby.
+export const NO_FIGHT_XP = new Set([
+  "minecraft:bee", "minecraft:warden", "minecraft:wither",
+  "minecraft:ender_dragon", "minecraft:elder_guardian", "minecraft:phantom"
+]);
+
 // ---------------------------------------------------------------------------
 // Issue 7: block hardness + tool speed tables for progressive, tool-scaled mining
 // ---------------------------------------------------------------------------
@@ -172,6 +193,13 @@ const SCRIPT_WALK_SPEED = 0.21591;
 const SCRIPT_SPRINT_SPEED = 0.2806;
 const SCRIPT_COMMAND_SPEED = 0.21591;
 
+// Crouching is exactly half of whatever pace is active. This is the ONLY place
+// the crouch multiplier is applied; component groups must not halve it too.
+const CROUCH_SPEED_MULT = 0.5;
+function crouchSpeed (state, speed) {
+  return state && state.crouching ? speed * CROUCH_SPEED_MULT : speed;
+}
+
 const VALUABLE_GIFT_TAGS = {
   "minecraft:totem_of_undying": "totem",
   "minecraft:netherite_ingot": "netherite",
@@ -221,31 +249,3 @@ const stuckTracker = {
 export function setCachedWeather(w) {
   weatherState = w;
 }
-
-export function isRaining(dim) {
-  try {
-    if (dim?.id === "minecraft:overworld" && typeof dim.getWeather === "function") {
-      const w = dim.getWeather();
-      return w === "Rain" || w === "Thunder";
-    }
-  } catch {}
-  return weatherState === "Rain" || weatherState === "Thunder";
-}
-
-export function distSq(a, b) {
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  const dz = a.z - b.z;
-  return dx * dx + dy * dy + dz * dz;
-}
-
-export function dist(a, b) {
-  return Math.sqrt(distSq(a, b));
-}
-
-export function findBoryaEntity(state) {
-  if (state.leftForever) return null;
-  if (state.entityId) {
-    try {
-      const byId = world.getEntity(state.entityId);
-      if (byId && byId.isValid && byId.typeId === BORYA_ENTITY_ID) {

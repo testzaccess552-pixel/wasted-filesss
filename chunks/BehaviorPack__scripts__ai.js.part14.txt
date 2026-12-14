@@ -1,4 +1,65 @@
-# BehaviorPack/scripts/ai.js lines 3251-3435
+# BehaviorPack/scripts/ai.js lines 3251-3496
+      state.afkSinceTick = -9999;
+      saveState();
+      say(borya, "mcfriend.afk.back", { cooldownTicks: 600 });
+    }
+    return;
+  }
+  if (!state.afk && tick - afkState.lastMoveTick > 200) {
+    state.afk = true;
+    state.afkSinceTick = tick;
+    saveState();
+    say(borya, "mcfriend.afk.player", { cooldownTicks: 900 });
+  }
+}
+
+// Eye-state dialogue hook: rate-limited, only when the eye state is stable.
+const EYE_POOL_NAMES = [
+  'eye_normal', 'eye_blink1', 'eye_blink2', 'eye_blink3', 'eye_half_lidded', 'eye_slit',
+  'eye_look_left', 'eye_look_right', 'eye_up', 'eye_down', 'eye_starstruck', 'eye_happy',
+  'eye_angry', 'eye_sad', 'eye_curious', 'eye_closed'
+];
+let lastEyeCommentTick = -9999;
+export function maybeEyeComment(borya, state, tick) {
+  if (!borya || !borya.isValid) return;
+  if (state.fainted || state.sleeping) return;
+  if (state.eyeTransitioning) return;
+  if (state.eye === EYE_BLINK1 || state.eye === EYE_BLINK2 || state.eye === EYE_BLINK3 || state.eye === EYE_CLOSED) return;
+  if (tick - (state.eyeStableSince || 0) < 60) return;
+  if (tick - lastEyeCommentTick < 600 + Math.floor(Math.random() * 300)) return;
+  lastEyeCommentTick = tick;
+  const useCurrent = Math.random() < 0.7;
+  const key = useCurrent ? EYE_POOL_NAMES[state.eye] : 'eye_normal';
+  say(borya, key, { cooldownTicks: 1, silent: true });
+}
+
+export function tickBoryaSlow(tick) {
+  const state = getState();
+  if (state.leftForever) return;
+  const borya = findBoryaEntity(state);
+  if (!borya) return;
+  const owner = getOwnerPlayer(state);
+  if (tick % 60 === 0) syncEquipmentVisual(borya, state);
+  // Phase 2: face expression, stance and glances.
+  tickAmbience(borya, state, tick);
+  maybeEyeComment(borya, state, tick);
+  // Gates the native look_at_target controller so faceTarget/lookAt survive while Borya works.
+  // Mining is excluded: the head must keep aiming at the block being mined.
+  const mining = Boolean(state.activeOrder) && /mine|chop/.test(state.activeOrder?.type || "");
+  setPropertySafe(borya, "borya:busy", state.activeOrder && !mining ? 1 : 0);
+  reconcileSeat(borya, state);
+  if (tick % 100 === 0) sweepOrphanSeats(state);
+
+  state.trustTicks += 20;
+  state.borya.playTicks += 20;
+  checkBoryaMilestones(borya, state);
+
+  const isBusy = Boolean(state.activeOrder) || state.mode === "follow";
+  state.meters.hunger = clampMeter(state.meters.hunger - (isBusy ? 0.015 : 0.008));
+
+  if (state.fainted) {
+    state.meters.energy = clampMeter(state.meters.energy + 0.045);
+    state.task = "faint";
     if (!state.faintStartTick) state.faintStartTick = tick;
     const faintTicks = tick - (state.faintStartTick || tick);
     if (faintTicks >= 200 && state.meters.energy >= 4.0 && state.meters.hunger >= 2.0) {

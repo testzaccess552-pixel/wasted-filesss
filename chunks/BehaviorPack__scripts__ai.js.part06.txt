@@ -1,4 +1,39 @@
 # BehaviorPack/scripts/ai.js lines 1251-1500
+  try { after = dim.getBlock(cell); } catch { after = undefined; }
+  if (!after || after.typeId !== typeId || (mustBeSolid && !after.isSolid)) {
+    try { dim.setBlockType(cell, "minecraft:air"); } catch {}
+    badPlacementTypes.add(typeId);
+    return placementFail("post-check", typeId);
+  }
+
+  if (!consumeItemFn(typeId, false)) {
+    try { dim.setBlockType(cell, "minecraft:air"); } catch {}
+    return placementFail("consume-failed", typeId);
+  }
+
+  try { dim.playSound("dig.stone", center, { volume: 0.7, pitch: 1.1 }); } catch {}
+  // Swing after the placement, one tick after faceTarget, so the look is visible.
+  system.runTimeout(() => {
+    if (!borya || !borya.isValid) return;
+    flashAction(borya, 2, SWING_TICKS);
+    playSwingFeedback(borya, cell, "random.wood_click", 1.0);
+  }, 1);
+  saveState();
+  lastPlacementReason = "ok";
+  return true;
+}
+
+// Backwards-compatible wrapper used by the existing order code.
+function placeBlockFromBag(borya, state, pos, typeId, mustBeSolid = true) {
+  return placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid, true);
+}
+
+/**
+ * Issue 6: bridge placement for chasms. No support requirement (the void has
+ * none), everything else goes through the shared pipeline.
+ */
+function placeBridgeAt(borya, pos, typeId) {
+  return placeBlockAsBorya(borya, getState(), pos, typeId, true, false);
 }
 
 function setActionProperty(borya, value) {
@@ -160,7 +195,7 @@ function posKey(pos) {
  */
 export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
   if (!borya || !borya.isValid || !targetPos) return false;
-  if (state && state.crouching) speed *= 0.5;
+  speed = crouchSpeed(state, speed);
   const dim = borya.dimension;
   const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
   const d = dist(borya.location, center);
@@ -214,38 +249,3 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
 
   const node = pathState.path[pathState.index];
   if (!node) {
-    clearPath();
-    return false;
-  }
-  const waypoint = { x: node.x + 0.5, y: node.y, z: node.z + 0.5 };
-  if (dist(borya.location, waypoint) < 0.5) {
-    pathState.index += 1;
-    if (pathState.index >= pathState.path.length) clearPath();
-    return false;
-  }
-  trackStuck(borya, state, tick, center);
-  faceTarget(borya, targetPos);
-  steerToward(borya, waypoint, speed);
-  return false;
-}
-
-/**
- * A* navigation used by the long-distance orders (recall, scout, crafting
- * approach, delivery). Returns the next waypoint centre or null.
- */
-export function pathStepToward(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
-  if (!borya || !borya.isValid || !targetPos) return null;
-  if (state && state.crouching) speed *= 0.5;
-  const dim = borya.dimension;
-  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
-  if (dist(borya.location, center) <= REACH_HARD) {
-    clearPath();
-    return null;
-  }
-
-  const key = posKey(targetPos);
-  if (pathState.targetKey !== key || !pathState.path) {
-    pathState.targetKey = key;
-    pathState.path = null;
-    pathState.index = 0;
-    pathState.finder = new BaritonePathFinder(

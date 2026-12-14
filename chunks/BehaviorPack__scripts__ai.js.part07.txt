@@ -1,4 +1,39 @@
 # BehaviorPack/scripts/ai.js lines 1501-1750
+    clearPath();
+    return false;
+  }
+  const waypoint = { x: node.x + 0.5, y: node.y, z: node.z + 0.5 };
+  if (dist(borya.location, waypoint) < 0.5) {
+    pathState.index += 1;
+    if (pathState.index >= pathState.path.length) clearPath();
+    return false;
+  }
+  trackStuck(borya, state, tick, center);
+  faceTarget(borya, targetPos);
+  steerToward(borya, waypoint, speed);
+  return false;
+}
+
+/**
+ * A* navigation used by the long-distance orders (recall, scout, crafting
+ * approach, delivery). Returns the next waypoint centre or null.
+ */
+export function pathStepToward(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
+  if (!borya || !borya.isValid || !targetPos) return null;
+  speed = crouchSpeed(state, speed);
+  const dim = borya.dimension;
+  const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  if (dist(borya.location, center) <= REACH_HARD) {
+    clearPath();
+    return null;
+  }
+
+  const key = posKey(targetPos);
+  if (pathState.targetKey !== key || !pathState.path) {
+    pathState.targetKey = key;
+    pathState.path = null;
+    pathState.index = 0;
+    pathState.finder = new BaritonePathFinder(
       dim,
       borya.location,
       (node) => {
@@ -214,38 +249,3 @@ export function steerToward(entity, targetPos, speed = SCRIPT_SPRINT_SPEED) {
       nx = sx * 0.92 + nx * 0.08;
       nz = sz * 0.92 + nz * 0.08;
       const nLen = Math.sqrt(nx * nx + nz * nz) || 1;
-      nx /= nLen;
-      nz /= nLen;
-
-      // Also hop if the side path steps up one block.
-      const sFoot = dim.getBlock({ x: Math.floor(loc.x + nx * 0.8), y: by, z: Math.floor(loc.z + nz * 0.8) });
-      const sHead = dim.getBlock({ x: Math.floor(loc.x + nx * 0.8), y: by + 1, z: Math.floor(loc.z + nz * 0.8) });
-      if (sFoot && sFoot.isSolid && isPassable(sHead) && canJump) shouldJump = true;
-    } else if (gapAhead) {
-      // Issue 6: parkour-jump small gaps, otherwise bridge a deep chasm.
-      if (!gapDeep && canJump) {
-        shouldJump = true;
-      } else if (gapDeep && grounded && tick - lastBridgeTick >= 6) {
-        const material = findPlaceableStack(entity);
-        const bridgePos = { x: Math.floor(loc.x + nx * 1.0), y: Math.floor(loc.y) - 1, z: Math.floor(loc.z + nz * 1.0) };
-        if (material && placeBridgeAt(entity, bridgePos, material.id)) {
-          lastBridgeTick = tick;
-          showHeldItem(entity, material.id);
-        }
-      }
-    } else if (targetPos.y > loc.y + 0.6 && horiz < 2.5 && canJump) {
-      shouldJump = true;
-    }
-  } catch {}
-
-  // Task 2: do not overwrite head/body rotation every tick. Nudge the body
-  // toward the heading at most every 4 ticks when the delta is significant,
-  // so minecraft:lookat can lead turns with the head first.
-  try {
-    const yaw = (Math.atan2(-nx, nz) * 180) / Math.PI;
-    const cur = entity.getRotation().y;
-    const delta = ((yaw - cur + 540) % 360) - 180;
-    if (Math.abs(delta) > 8 && tick - lastRotateTick >= 4) {
-      lastRotateTick = tick;
-      entity.setRotation({ x: 0, y: cur + delta * 0.6 });
-    }

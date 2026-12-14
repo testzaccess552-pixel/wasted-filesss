@@ -1,4 +1,32 @@
 # BehaviorPack/scripts/ai.js lines 751-1000
+        dim.playSound("dig.stone", pos, { volume: 0.7, pitch: 1.0 });
+        if (drop) {
+          giveGathered(borya, state, drop, 1);
+          if (trackOrder) addLoot(trackOrder, drop, 1);
+        }
+        state.meters.energy = clampMeter(state.meters.energy - 0.03);
+      } catch {}
+    }, IMPACT_TICK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Plays one player-like swing against a block: arm animation, dig sound and a
+ * block-hit particle. Used for the repeated 5-tick break / place / use cycles.
+ */
+export function playSwingFeedback(borya, pos, soundId = "dig.stone", pitch = 1.0) {
+  if (!borya || !borya.isValid) return;
+  try {
+    borya.dimension.playSound(soundId, pos, { volume: 0.7, pitch });
+  } catch {}
+  const candidates = [
+    "minecraft:block_destruct",
+    "minecraft:basic_crit_particle",
+    "minecraft:critical_hit_emitter"
+  ];
   for (const id of candidates) {
     try {
       borya.dimension.spawnParticle(id, {
@@ -56,14 +84,21 @@ function equipToolForTask(borya, state, kind) {
 function faceTarget(borya, targetPos) {
   if (!borya || !borya.isValid || !targetPos) return false;
   const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  // lookAt is the only call that feeds query.target_*_rotation, which drives the
+  // layered head_turn animation. Keep re-applying it every tick it is called.
   try {
     borya.lookAt(center);
-    return true;
   } catch {}
+  // Also aim the body, so the block stays in view when lookAt is unavailable.
   try {
     const loc = borya.location;
-    const yaw = (Math.atan2(-(center.x - loc.x), center.z - loc.z) * 180) / Math.PI;
-    borya.setRotation({ x: 0, y: yaw });
+    const dx = center.x - loc.x;
+    const dy = center.y - (loc.y + 1.4);
+    const dz = center.z - loc.z;
+    const horiz = Math.sqrt(dx * dx + dz * dz);
+    const yaw = (Math.atan2(-dx, dz) * 180) / Math.PI;
+    const pitch = -(Math.atan2(dy, horiz) * 180) / Math.PI;
+    borya.setRotation({ x: Math.max(-90, Math.min(90, pitch)), y: yaw });
     return true;
   } catch (err) {
     console.warn(`[Borya] could not face ${JSON.stringify(targetPos)}: ${err}`);
@@ -101,7 +136,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
     return false;
   }
 
-  // The target disappeared (someone else mined it) â€” drop the cycle.
+  // The target disappeared (someone else mined it) — drop the cycle.
   try {
     const blk = borya.dimension.getBlock(targetPos);
     const stillThere = blk && (
@@ -214,38 +249,3 @@ function tryBreakAround(borya, state, tick, targetPos) {
 }
 
 function trackStuck(borya, state, tick, targetPos) {
-  const loc = borya.location;
-  if (!stuckTracker.initialized) {
-    stuckTracker.x = loc.x;
-    stuckTracker.y = loc.y;
-    stuckTracker.z = loc.z;
-    stuckTracker.initialized = true;
-    return;
-  }
-  const dx = loc.x - stuckTracker.x;
-  const dy = loc.y - stuckTracker.y;
-  const dz = loc.z - stuckTracker.z;
-  // Vertical progress counts too, so being pinned against a wall or stuck on
-  // a pillar is detected as well (Phase 2 Fix 1).
-  const moved = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (moved < 0.15) {
-    stuckTracker.count += 1;
-  } else {
-    stuckTracker.count = 0;
-    stuckTracker.x = loc.x;
-    stuckTracker.y = loc.y;
-    stuckTracker.z = loc.z;
-  }
-  if (stuckTracker.count >= 15) {
-    // 15-tick stuck detection: throw the cached route away so the next
-    // approach recomputes a detour instead of freezing.
-    clearPath();
-    tryBreakAround(borya, state, tick, targetPos);
-    stuckTracker.count = 0;
-    stuckTracker.x = loc.x;
-    stuckTracker.y = loc.y;
-    stuckTracker.z = loc.z;
-  }
-}
-
-// Strict reach limits (Phase 2 Fix 1).

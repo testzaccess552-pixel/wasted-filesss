@@ -1,4 +1,51 @@
 # BehaviorPack/scripts/ai.js lines 3001-3250
+      return;
+    }
+
+    const dOwner = dist(borya.location, owner.location);
+    const ownerUnderground = owner.location.y < 52;
+    if (ownerUnderground && !state.borya.mineUnlocked) {
+      state.task = "watching";
+      if (dOwner > 14 && dOwner < 40) {
+        sayText(borya, LANG["mcfriend.follow.mine"] || "Borya is afraid of the dark and won't go into mines yet.", {
+          cooldownKey: "afraid_mine",
+          cooldownTicks: 300
+        });
+      }
+      return;
+    }
+
+    if (dOwner > 26) {
+      if (state.tired) {
+        say(borya, "tired_follow", { cooldownTicks: 240 });
+      } else if (!isAngry(state, tick)) {
+        // Issue 4: gentle rescue teleport 3 blocks behind the player's facing,
+        // onto solid ground, never straight into the player's hitbox.
+        const safe = findGroundBehindPlayer(owner, 3.0);
+        try { borya.teleport(safe, { dimension: owner.dimension }); } catch {}
+      }
+    } else if (dOwner > 3.5 && !state.tired && !isAngry(state, tick)) {
+      state.task = "follow";
+    }
+  }
+}
+
+function checkWallingTrap(borya, state, owner, tick) {
+  if (state.sleeping || state.fainted || state.leftForever) return;
+  const dim = borya.dimension;
+  const bx = Math.floor(borya.location.x);
+  const by = Math.floor(borya.location.y);
+  const bz = Math.floor(borya.location.z);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let blockedSides = 0;
+  for (const [dx, dz] of dirs) {
+    try {
+      const f = dim.getBlock({ x: bx + dx, y: by, z: bz + dz });
+      const h = dim.getBlock({ x: bx + dx, y: by + 1, z: bz + dz });
+      if ((f && f.isSolid) || (h && h.isSolid)) blockedSides++;
+    } catch {}
+  }
+  let roofSolid = false;
   try {
     const r = dim.getBlock({ x: bx, y: by + 2, z: bz });
     roofSolid = Boolean(r && r.isSolid);
@@ -101,7 +148,8 @@ export const EXPRESSION_CURIOUS = 5;
 
 const vibeState = {
   expression: EXPRESSION_NORMAL,
-  crouchUntil: 0
+  crouchUntil: 0,
+  crouchApplied: false
 };
 
 const afkState = {
@@ -149,6 +197,17 @@ export function tickAmbience(borya, state, tick) {
   // Crouch: property drives animation.borya.crouch (native route via isSneaking is off by default).
   const crouchProp = NATIVE_CROUCH ? 0 : (crouching ? 1 : 0);
   setPropertySafe(borya, "borya:crouch", crouchProp);
+  // Speed while crouching is owned by the script (crouchSpeed): the pose group
+  // only carries the pose, so pace/sprint events are suppressed instead.
+  if (crouching) {
+    try { borya.triggerEvent("borya:set_crouch"); } catch {}
+  } else if (vibeState.crouchApplied) {
+    try { borya.triggerEvent("borya:clear_crouch"); } catch {}
+    // Re-apply the correct pace on the first tick after the crouch ends.
+    lastPaceKey = "";
+    lastSprintFlag = false;
+  }
+  vibeState.crouchApplied = crouching;
 
   // --- expression -------------------------------------------------------
   let expr = EXPRESSION_NORMAL;
@@ -190,62 +249,3 @@ export function tickAfkWatch(borya, state, owner, tick) {
     afkState.lastMoveTick = tick;
     if (state.afk) {
       state.afk = false;
-      state.afkSinceTick = -9999;
-      saveState();
-      say(borya, "mcfriend.afk.back", { cooldownTicks: 600 });
-    }
-    return;
-  }
-  if (!state.afk && tick - afkState.lastMoveTick > 200) {
-    state.afk = true;
-    state.afkSinceTick = tick;
-    saveState();
-    say(borya, "mcfriend.afk.player", { cooldownTicks: 900 });
-  }
-}
-
-// Eye-state dialogue hook: rate-limited, only when the eye state is stable.
-const EYE_POOL_NAMES = [
-  'eye_normal', 'eye_blink1', 'eye_blink2', 'eye_blink3', 'eye_half_lidded', 'eye_slit',
-  'eye_look_left', 'eye_look_right', 'eye_up', 'eye_down', 'eye_starstruck', 'eye_happy',
-  'eye_angry', 'eye_sad', 'eye_curious', 'eye_closed'
-];
-let lastEyeCommentTick = -9999;
-export function maybeEyeComment(borya, state, tick) {
-  if (!borya || !borya.isValid) return;
-  if (state.fainted || state.sleeping) return;
-  if (state.eyeTransitioning) return;
-  if (state.eye === EYE_BLINK1 || state.eye === EYE_BLINK2 || state.eye === EYE_BLINK3 || state.eye === EYE_CLOSED) return;
-  if (tick - (state.eyeStableSince || 0) < 60) return;
-  if (tick - lastEyeCommentTick < 600 + Math.floor(Math.random() * 300)) return;
-  lastEyeCommentTick = tick;
-  const useCurrent = Math.random() < 0.7;
-  const key = useCurrent ? EYE_POOL_NAMES[state.eye] : 'eye_normal';
-  say(borya, key, { cooldownTicks: 1, silent: true });
-}
-
-export function tickBoryaSlow(tick) {
-  const state = getState();
-  if (state.leftForever) return;
-  const borya = findBoryaEntity(state);
-  if (!borya) return;
-  const owner = getOwnerPlayer(state);
-  if (tick % 60 === 0) syncEquipmentVisual(borya, state);
-  // Phase 2: face expression, stance and glances.
-  tickAmbience(borya, state, tick);
-  maybeEyeComment(borya, state, tick);
-  // Gates the native look_at_target controller so faceTarget/lookAt survive while Borya works.
-  setPropertySafe(borya, "borya:busy", state.activeOrder ? 1 : 0);
-  reconcileSeat(borya, state);
-  if (tick % 100 === 0) sweepOrphanSeats(state);
-
-  state.trustTicks += 20;
-  state.borya.playTicks += 20;
-  checkBoryaMilestones(borya, state);
-
-  const isBusy = Boolean(state.activeOrder) || state.mode === "follow";
-  state.meters.hunger = clampMeter(state.meters.hunger - (isBusy ? 0.015 : 0.008));
-
-  if (state.fainted) {
-    state.meters.energy = clampMeter(state.meters.energy + 0.045);
-    state.task = "faint";

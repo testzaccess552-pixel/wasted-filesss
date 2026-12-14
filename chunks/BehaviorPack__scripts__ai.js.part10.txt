@@ -1,4 +1,42 @@
 # BehaviorPack/scripts/ai.js lines 2251-2500
+
+  const dim = borya.dimension;
+  const loc = borya.location;
+
+  if (order.type === "craft_item") {
+    stepCraftingOrder(borya, state, order, tick);
+    return;
+  }
+
+  if (order.type === "deliver_loot") {
+    state.task = "deliver_loot";
+    const owner = getOwnerPlayer(state);
+    if (!owner || !owner.isValid || owner.dimension.id !== dim.id) {
+      dropLoot(borya, state, order.loot);
+      finishOrder(borya, state, "idle");
+      say(borya, "loot_dropped", { cooldownTicks: 80 });
+      return;
+    }
+    if (dist(loc, owner.location) > 2.6) {
+      if (tick - order.startedTick > 1600) {
+        dropLoot(borya, state, order.loot);
+        finishOrder(borya, state, "idle");
+        say(borya, "loot_dropped", { cooldownTicks: 80 });
+        return;
+      }
+      trackStuck(borya, state, tick, owner.location);
+      steerToward(borya, owner.location, SCRIPT_COMMAND_SPEED);
+      return;
+    }
+    const moved = handLootToPlayer(borya, state, owner, order.loot);
+    const summary = Object.keys(order.loot || {}).map(formatItemName).slice(0, 3).join(", ") || "supplies";
+    state.mode = "follow";
+    finishOrder(borya, state, "idle");
+    say(borya, "loot_handoff", { vars: { item: summary }, cooldownTicks: 80 });
+    if (moved > 0) {
+      try { owner.sendMessage(`\u00A7aBorya handed you ${moved} item${moved === 1 ? "" : "s"}!`); } catch {}
+    }
+    return;
   }
 
   if (order.type === "recall") {
@@ -176,7 +214,7 @@
       });
       if (!found) {
         if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
-        sayText(borya, "I don't see any ores I can mine right here â€” lead me closer to a vein!", {
+        sayText(borya, "I don't see any ores I can mine right here — lead me closer to a vein!", {
           cooldownKey: "mine_no_vein"
         });
         finishOrder(borya, state, "idle");
@@ -211,41 +249,3 @@
       expectType: "ore",
       sound: "dig.stone",
       hardness: getMiningHardness(getBlockSafe(dim, targetPos)?.typeId),
-      onBreak: () => {
-        try {
-          const blk = dim.getBlock(targetPos);
-          const oreInfo = blk ? ORE_BLOCKS[blk.typeId] : null;
-          if (blk && oreInfo) {
-            blk.setType("minecraft:air");
-            deductToolDurability(borya, state);
-
-            let dropCount = 1;
-            const fChance = hasMineSkill(state, "fortune_3") ? 0.55
-              : hasMineSkill(state, "fortune_2") ? 0.38
-              : hasMineSkill(state, "fortune_1") ? 0.22 : 0;
-            if (Math.random() < fChance) dropCount += 1;
-
-            const container = getBoryaContainer(borya);
-            if (container) container.addItem(new ItemStack(oreInfo.drop, dropCount));
-            else dim.spawnItem(new ItemStack(oreInfo.drop, dropCount), targetPos);
-            addLoot(order, oreInfo.drop, dropCount);
-
-            if (hasMineSkill(state, "finds") && Math.random() < 0.08 && container) {
-              const treasures = ["minecraft:golden_apple", "minecraft:amethyst_shard", "minecraft:music_disc_cat", "minecraft:name_tag"];
-              const pick = treasures[Math.floor(Math.random() * treasures.length)];
-              container.addItem(new ItemStack(pick, 1));
-              addLoot(order, pick, 1);
-              sayText(borya, `Look what I found in the rock: ${formatItemName(pick)}!`, { cooldownKey: "mine_find_rare" });
-            }
-
-            state.meters.energy = clampMeter(state.meters.energy - 0.16);
-            refreshBagSummary(borya, state);
-            awardMineXp(borya, state, 5);
-            order.progress += 1;
-          }
-        } catch {}
-      }
-    });
-    if (!broke) return;
-    order.targetPos = null;
-

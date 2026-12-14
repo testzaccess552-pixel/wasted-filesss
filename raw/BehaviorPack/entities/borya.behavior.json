@@ -63,9 +63,6 @@
         },
         "minecraft:mark_variant": {
           "value": 0
-        },
-        "minecraft:movement": {
-          "value": 0.27
         }
       },
       "borya:speed_sprint": {
@@ -91,6 +88,11 @@
       "borya:pace_jog": {
         "minecraft:movement": {
           "value": 0.31
+        }
+      },
+      "borya:pose_crouch": {
+        "minecraft:movement": {
+          "value": 0.25
         }
       },
       "borya:pose_sleeping": {
@@ -609,6 +611,27 @@
         "remove": {
           "component_groups": [
             "borya:speed_tired"
+          ]
+        }
+      },
+      "borya:set_crouch": {
+        "remove": {
+          "component_groups": [
+            "borya:speed_sprint",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_crouch"
+          ]
+        }
+      },
+      "borya:clear_crouch": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_crouch"
           ]
         }
       },

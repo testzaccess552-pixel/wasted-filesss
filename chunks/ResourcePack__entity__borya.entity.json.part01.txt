@@ -1,4 +1,4 @@
-# ResourcePack/entity/borya.entity.json lines 1-99
+# ResourcePack/entity/borya.entity.json lines 1-105
 {
   "format_version": "1.10.0",
   "minecraft:client_entity": {
@@ -67,21 +67,27 @@
         ],
         "scale": "0.94",
         "animate": [
-          "bob_controller",
           {
-            "move_controller": "query.property('borya:crouch') == 0"
+            "bob_controller": "query.property('borya:crouch') == 0"
           },
-          "sneaking_controller",
-          "holding_controller",
-          "attack_controller",
+          "move_controller",
           {
-            "look_at_target_controller": "!query.is_sleeping && query.property('borya:busy') == 0"
+            "holding_controller": "query.property('borya:crouch') == 0"
+          },
+          {
+            "attack_controller": "query.property('borya:crouch') == 0"
+          },
+          {
+            "look_at_target_controller": "!query.is_sleeping && query.property('borya:busy') == 0 && query.property('borya:crouch') == 0"
           },
           "riding_controller",
+          {
+            "sneaking_controller": "query.property('borya:crouch') == 0"
+          },
           "eyes",
           "general",
           {
-            "head_turn": "query.property('borya:busy') == 1 && !query.is_sleeping"
+            "head_turn": "!query.is_sleeping && (query.property('borya:busy') == 1 || query.property('borya:crouch') == 1)"
           }
         ]
       },

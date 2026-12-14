@@ -1,4 +1,32 @@
 # BehaviorPack/scripts/ai.js lines 501-750
+      }
+
+      if (!state.fainted && !state.sleeping) {
+        if (state.tired) borya.triggerEvent("borya:set_tired");
+        else borya.triggerEvent("borya:clear_tired");
+      }
+    }
+
+    const combatKey = `${state.borya.fightUnlocked && !isAngry(state, system.currentTick)}|${hasFightSkill(state, "creeper")}`;
+    if (force || combatKey !== lastCombatKey) {
+      lastCombatKey = combatKey;
+      if (state.borya.fightUnlocked && !isAngry(state, system.currentTick)) {
+        borya.triggerEvent("borya:enable_combat");
+      } else {
+        borya.triggerEvent("borya:disable_combat");
+      }
+      if (hasFightSkill(state, "creeper")) {
+        borya.triggerEvent("borya:allow_creeper");
+      } else {
+        borya.triggerEvent("borya:avoid_creeper");
+      }
+    }
+  } catch {}
+}
+
+export function findSafeSpotNear(dim, pos) {
+  const bx = Math.floor(pos.x);
+  const by = Math.floor(pos.y);
   const bz = Math.floor(pos.z);
   const offsets = [
     [2, 0], [-2, 0], [0, 2], [0, -2],
@@ -221,31 +249,3 @@ function breakBlockAt(borya, state, pos, trackOrder) {
         if (!still || still.typeId !== typeId) return;
         if (dist(borya.location, center) > REACH_HARD) return;
         dim.setBlockType(pos, "minecraft:air");
-        dim.playSound("dig.stone", pos, { volume: 0.7, pitch: 1.0 });
-        if (drop) {
-          giveGathered(borya, state, drop, 1);
-          if (trackOrder) addLoot(trackOrder, drop, 1);
-        }
-        state.meters.energy = clampMeter(state.meters.energy - 0.03);
-      } catch {}
-    }, IMPACT_TICK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Plays one player-like swing against a block: arm animation, dig sound and a
- * block-hit particle. Used for the repeated 5-tick break / place / use cycles.
- */
-export function playSwingFeedback(borya, pos, soundId = "dig.stone", pitch = 1.0) {
-  if (!borya || !borya.isValid) return;
-  try {
-    borya.dimension.playSound(soundId, pos, { volume: 0.7, pitch });
-  } catch {}
-  const candidates = [
-    "minecraft:block_destruct",
-    "minecraft:basic_crit_particle",
-    "minecraft:critical_hit_emitter"
-  ];

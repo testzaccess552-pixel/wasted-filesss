@@ -1,4 +1,6 @@
 # BehaviorPack/entities/borya.behavior.json lines 251-500
+            }
+          ]
         }
       }
     },
@@ -247,5 +249,3 @@
             "borya:pace_walk",
             "borya:pace_jog"
           ]
-        },
-        "add": {

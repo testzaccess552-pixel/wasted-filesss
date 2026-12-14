@@ -1,4 +1,42 @@
 # BehaviorPack/scripts/ai.js lines 2001-2250
+  const chosen = container.getItem(bestIdx);
+  if (chosen.amount <= 1) container.setItem(bestIdx, undefined);
+  else {
+    chosen.amount -= 1;
+    container.setItem(bestIdx, chosen);
+  }
+  state.meters.hunger = clampMeter(state.meters.hunger + bestVal);
+  try {
+    const hp = borya.getComponent(EntityComponentTypes.Health);
+    if (hp) hp.setCurrentValue(Math.min(hp.effectiveMax, hp.currentValue + bestVal));
+  } catch {}
+  playBoryaSound(borya, "minecraft:random.eat");
+  refreshBagSummary(borya, state);
+  saveState();
+  return true;
+}
+
+function findNearestBlock(dim, center, yRadius, xzRadius, predicate) {
+  const cx = Math.floor(center.x);
+  const cy = Math.floor(center.y);
+  const cz = Math.floor(center.z);
+  const maxR = Math.min(xzRadius, 9);
+  const maxY = Math.min(yRadius, 4);
+  for (let r = 1; r <= maxR; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+        for (let dy = -maxY; dy <= maxY; dy++) {
+          const pos = { x: cx + dx, y: cy + dy, z: cz + dz };
+          try {
+            const blk = dim.getBlock(pos);
+            if (blk && predicate(blk, pos)) {
+              return { block: blk, pos };
+            }
+          } catch {}
+        }
+      }
+    }
   }
   return null;
 }
@@ -211,41 +249,3 @@ function stepActiveOrder(borya, state, tick) {
   }
 
   syncBoryaBehavior(borya, state);
-
-  const dim = borya.dimension;
-  const loc = borya.location;
-
-  if (order.type === "craft_item") {
-    stepCraftingOrder(borya, state, order, tick);
-    return;
-  }
-
-  if (order.type === "deliver_loot") {
-    state.task = "deliver_loot";
-    const owner = getOwnerPlayer(state);
-    if (!owner || !owner.isValid || owner.dimension.id !== dim.id) {
-      dropLoot(borya, state, order.loot);
-      finishOrder(borya, state, "idle");
-      say(borya, "loot_dropped", { cooldownTicks: 80 });
-      return;
-    }
-    if (dist(loc, owner.location) > 2.6) {
-      if (tick - order.startedTick > 1600) {
-        dropLoot(borya, state, order.loot);
-        finishOrder(borya, state, "idle");
-        say(borya, "loot_dropped", { cooldownTicks: 80 });
-        return;
-      }
-      trackStuck(borya, state, tick, owner.location);
-      steerToward(borya, owner.location, SCRIPT_COMMAND_SPEED);
-      return;
-    }
-    const moved = handLootToPlayer(borya, state, owner, order.loot);
-    const summary = Object.keys(order.loot || {}).map(formatItemName).slice(0, 3).join(", ") || "supplies";
-    state.mode = "follow";
-    finishOrder(borya, state, "idle");
-    say(borya, "loot_handoff", { vars: { item: summary }, cooldownTicks: 80 });
-    if (moved > 0) {
-      try { owner.sendMessage(`\u00A7aBorya handed you ${moved} item${moved === 1 ? "" : "s"}!`); } catch {}
-    }
-    return;

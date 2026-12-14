@@ -1,4 +1,5 @@
-# BehaviorPack/scripts/state.js lines 251-302
+# BehaviorPack/scripts/state.js lines 251-303
+    // Ignore transient save errors
   }
 }
 

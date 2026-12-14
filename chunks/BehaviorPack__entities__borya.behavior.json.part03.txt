@@ -1,4 +1,6 @@
-# BehaviorPack/entities/borya.behavior.json lines 501-679
+# BehaviorPack/entities/borya.behavior.json lines 501-702
+        },
+        "add": {
           "component_groups": [
             "borya:pose_standing",
             "borya:ai_command",
@@ -110,6 +112,27 @@
         "remove": {
           "component_groups": [
             "borya:speed_tired"
+          ]
+        }
+      },
+      "borya:set_crouch": {
+        "remove": {
+          "component_groups": [
+            "borya:speed_sprint",
+            "borya:pace_walk",
+            "borya:pace_jog"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "borya:pose_crouch"
+          ]
+        }
+      },
+      "borya:clear_crouch": {
+        "remove": {
+          "component_groups": [
+            "borya:pose_crouch"
           ]
         }
       },

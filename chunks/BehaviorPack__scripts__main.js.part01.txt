@@ -30,6 +30,8 @@ import {
   ORE_BLOCKS,
   LOG_BLOCKS,
   HOSTILE_MOBS,
+  FIGHT_XP_WEIGHTS,
+  NO_FIGHT_XP,
   PASSIVE_PREY,
   findBoryaEntity,
   ensureBoryaSpawned,
@@ -39,6 +41,7 @@ import {
   syncBoryaBehavior,
   awardFightXp,
   awardMineXp,
+  feedBoryaFromBag,
   tickBoryaFast,
   tickBoryaMove,
   tickBoryaSlow,
@@ -246,6 +249,3 @@ try {
 
 // 4. Player spawn: give guide book & spawn Borya automatically
 world.afterEvents.playerSpawn.subscribe((ev) => {
-  const player = ev.player;
-  if (!player || !player.isValid) return;
-  system.runTimeout(() => {

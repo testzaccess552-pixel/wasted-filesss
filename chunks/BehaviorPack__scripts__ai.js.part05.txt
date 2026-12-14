@@ -1,8 +1,43 @@
 # BehaviorPack/scripts/ai.js lines 1001-1250
+  const loc = borya.location;
+  if (!stuckTracker.initialized) {
+    stuckTracker.x = loc.x;
+    stuckTracker.y = loc.y;
+    stuckTracker.z = loc.z;
+    stuckTracker.initialized = true;
+    return;
+  }
+  const dx = loc.x - stuckTracker.x;
+  const dy = loc.y - stuckTracker.y;
+  const dz = loc.z - stuckTracker.z;
+  // Vertical progress counts too, so being pinned against a wall or stuck on
+  // a pillar is detected as well (Phase 2 Fix 1).
+  const moved = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (moved < 0.15) {
+    stuckTracker.count += 1;
+  } else {
+    stuckTracker.count = 0;
+    stuckTracker.x = loc.x;
+    stuckTracker.y = loc.y;
+    stuckTracker.z = loc.z;
+  }
+  if (stuckTracker.count >= 15) {
+    // 15-tick stuck detection: throw the cached route away so the next
+    // approach recomputes a detour instead of freezing.
+    clearPath();
+    tryBreakAround(borya, state, tick, targetPos);
+    stuckTracker.count = 0;
+    stuckTracker.x = loc.x;
+    stuckTracker.y = loc.y;
+    stuckTracker.z = loc.z;
+  }
+}
+
+// Strict reach limits (Phase 2 Fix 1).
 // REACH_HARD   - Borya may never touch a target farther away than this.
 // REACH_APPROACH - the A* goal radius: Borya paths to a stand cell this close.
-const REACH_HARD = 3.8;
-const REACH_APPROACH = 3.2;
+const REACH_HARD = 2.8;
+const REACH_APPROACH = 2.4;
 // Kept for backwards compatibility with older call sites.
 const REACH_DISTANCE = REACH_HARD;
 
@@ -214,38 +249,3 @@ export function placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid = true,
   }
 
   let after;
-  try { after = dim.getBlock(cell); } catch { after = undefined; }
-  if (!after || after.typeId !== typeId || (mustBeSolid && !after.isSolid)) {
-    try { dim.setBlockType(cell, "minecraft:air"); } catch {}
-    badPlacementTypes.add(typeId);
-    return placementFail("post-check", typeId);
-  }
-
-  if (!consumeItemFn(typeId, false)) {
-    try { dim.setBlockType(cell, "minecraft:air"); } catch {}
-    return placementFail("consume-failed", typeId);
-  }
-
-  try { dim.playSound("dig.stone", center, { volume: 0.7, pitch: 1.1 }); } catch {}
-  // Swing after the placement, one tick after faceTarget, so the look is visible.
-  system.runTimeout(() => {
-    if (!borya || !borya.isValid) return;
-    flashAction(borya, 2, SWING_TICKS);
-    playSwingFeedback(borya, cell, "random.wood_click", 1.0);
-  }, 1);
-  saveState();
-  lastPlacementReason = "ok";
-  return true;
-}
-
-// Backwards-compatible wrapper used by the existing order code.
-function placeBlockFromBag(borya, state, pos, typeId, mustBeSolid = true) {
-  return placeBlockAsBorya(borya, state, pos, typeId, mustBeSolid, true);
-}
-
-/**
- * Issue 6: bridge placement for chasms. No support requirement (the void has
- * none), everything else goes through the shared pipeline.
- */
-function placeBridgeAt(borya, pos, typeId) {
-  return placeBlockAsBorya(borya, getState(), pos, typeId, true, false);

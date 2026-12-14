@@ -1,4 +1,7 @@
 # BehaviorPack/scripts/main.js lines 251-500
+  const player = ev.player;
+  if (!player || !player.isValid) return;
+  system.runTimeout(() => {
     if (!player.isValid) return;
     giveCompanionBook(player, false);
     ensureBoryaSpawned(player);
@@ -27,12 +30,52 @@ system.runInterval(() => {
   for (const player of world.getAllPlayers()) enforceCompanionBook(player);
 }, 40);
 
-// 6. Direct tap on Borya opens [R] Action Wheel (or [H] Window when sneaking)
+// 6. Tap on Borya: hand him food if you are holding some, otherwise open the
+// [R] Action Wheel (or [H] Window when sneaking).
 world.afterEvents.playerInteractWithEntity.subscribe((ev) => {
   if (ev.target?.typeId !== BORYA_ENTITY_ID) return;
   const player = ev.player;
   if (!player || !player.isValid) return;
-  try { noteEyeHappy(getState(), 60); } catch {}
+  const state = getState();
+  const borya = findBoryaEntity(state);
+  try { noteEyeHappy(state, 60); } catch {}
+
+  // Hand-over path: food in hand and not sneaking feeds Borya right now.
+  let held = ev.itemStack;
+  if (!held) {
+    try {
+      const eq = player.getComponent(EntityComponentTypes.Equippable);
+      held = eq?.getEquipment("Mainhand");
+    } catch {}
+  }
+  const foodValue = held ? FOOD_VALUES[held.typeId] : 0;
+  if (foodValue && !player.isSneaking && borya && borya.isValid) {
+    // Take exactly one item out of the player's hand.
+    try {
+      const eq = player.getComponent(EntityComponentTypes.Equippable);
+      const stack = eq?.getEquipment("Mainhand");
+      if (stack && stack.typeId === held.typeId) {
+        if (stack.amount <= 1) eq.setEquipment("Mainhand", undefined);
+        else { stack.amount -= 1; eq.setEquipment("Mainhand", stack); }
+      }
+    } catch {}
+    // At most 2 when starving, 1 otherwise, so a full stack is not eaten at once.
+    const bites = state.meters.hunger < 4 ? 2 : 1;
+    for (let i = 0; i < bites; i++) {
+      state.meters.hunger = clampMeter(state.meters.hunger + foodValue);
+      try {
+        const hp = borya.getComponent(EntityComponentTypes.Health);
+        if (hp) hp.setCurrentValue(Math.min(hp.effectiveMax, hp.currentValue + foodValue));
+      } catch {}
+    }
+    playBoryaSound(borya, "minecraft:random.eat");
+    say(borya, "hunger_thanks", { cooldownTicks: 20 });
+    state.meters.relationship = clampMeter(state.meters.relationship + 0.25);
+    try { borya.dimension.spawnParticle("minecraft:heart_particle", borya.location); } catch {}
+    saveState();
+    return;
+  }
+
   system.run(() => {
     if (player.isSneaking) openBoryaWindow(player);
     else openActionWheel(player);
@@ -82,7 +125,8 @@ world.afterEvents.playerBreakBlock.subscribe((ev) => {
     } else if (!hasMineSkill(state, "pick_1")) {
       state.mine.unlocked.push("pick_1");
     }
-    awardMineXp(borya, state, 4);
+    // Java MineProgress "к3": +1 only while the iron pickaxe is not unlocked.
+    if (!hasMineSkill(state, "pick_3")) awardMineXp(borya, state, 1);
   }
   saveState();
 });
@@ -205,47 +249,3 @@ world.afterEvents.entityHurt.subscribe((ev) => {
 
 // 11. Fight XP & Meat-theft tracking on entity death
 world.afterEvents.entityDie.subscribe((ev) => {
-  const state = getState();
-  const borya = findBoryaEntity(state);
-  if (!borya) return;
-
-  const dead = ev.deadEntity;
-  if (!dead || dead.dimension.id !== borya.dimension.id) return;
-  if (dead.id === borya.id) {
-    try { dead.dimension.playSound("borya.die", dead.location, { volume: 1.0, pitch: 1.0 }); } catch {}
-    return;
-  }
-  const d = dist(borya.location, dead.location);
-
-  if (HOSTILE_MOBS.has(dead.typeId) && d <= 16) {
-    try { noteEyeHappy(state, 80); } catch {}
-    state.trustActions += 1;
-    if (state.borya.fightUnlocked) {
-      awardFightXp(borya, state, 2);
-    } else if (state.trustReady) {
-      state.borya.fightUnlocked = true;
-      state.borya.points += 1;
-      syncBoryaBehavior(borya, state);
-      playBoryaSound(borya, "borya.skills.riser");
-      sayText(borya, "Borya learned Combat from fighting beside you! Open [K] Skills -> Fight.");
-    }
-    saveState();
-  }
-
-  if (PASSIVE_PREY.has(dead.typeId) && ev.damageSource?.damagingEntity?.id === borya.id) {
-    state.lastHuntedPos = { ...dead.location };
-    state.lastHuntedTick = system.currentTick;
-    saveState();
-  }
-});
-
-// 12. Periodic AI Loops & Bow Ranged Support
-let bowCooldownTick = 0;
-
-system.runInterval(() => {
-  const tick = system.currentTick;
-  tickBoryaFast(tick);
-
-  // Ranged Bow skill support + Meat Theft detection
-  const state = getState();
-  const borya = findBoryaEntity(state);

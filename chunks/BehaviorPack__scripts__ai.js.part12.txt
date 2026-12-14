@@ -1,4 +1,51 @@
 # BehaviorPack/scripts/ai.js lines 2751-3000
+  state.eyePending = target;
+  state.eyePendingSince = tick;
+  state.eyeLastChangeTick = tick;
+  state.eye = EYE_BLINK1;
+  writeEye(borya, state, EYE_BLINK1, true);
+  if (idle) state.eyeIdleReturn = target;
+}
+export function requestEye(borya, state, target) {
+  const tick = system.currentTick;
+  if (target === state.eye && !state.eyeTransitioning) return;
+  if (target === state.eyeQueued) return;
+  if (state.eyeTransitioning) {
+    state.eyeQueued = target;
+    return;
+  }
+  startEyeTransition(borya, state, tick, target);
+}
+function processEyeTransition(borya, state, tick) {
+  if (!state.eyeTransitioning) return;
+  const elapsed = tick - state.eyeBlinkStart;
+  let frame;
+  if (elapsed <= 0) frame = EYE_BLINK1;
+  else if (elapsed <= 1) frame = EYE_BLINK2;
+  else if (elapsed <= 3) frame = EYE_BLINK3;
+  else if (elapsed <= 4) frame = EYE_BLINK2;
+  else if (elapsed <= 5) frame = EYE_BLINK1;
+  else {
+    const final = state.eyeQueued >= 0 ? state.eyeQueued : state.eyeTarget;
+    state.eyeTransitioning = false;
+    state.eyeQueued = -1;
+    state.eye = final;
+    state.eyeLastChangeTick = tick;
+    state.eyeNextIdleBlink = Math.max(state.eyeNextIdleBlink || 0, tick + 30);
+    writeEye(borya, state, final, true);
+    return;
+  }
+  state.eye = frame;
+  writeEye(borya, state, frame, true);
+}
+
+// Event hooks (main.js / ui.js only report; ai.js decides).
+const FLOWERS = /(_flower|tulip|rose|orchid|daisy|poppy|dandelion|allium|aster|bluet|cornflower|lily|lilac|peony|sunflower|azalea|torchflower|pitcher)/;
+export function noteEyeAnger(state, ticks = 200) {
+  state.eyeAngryUntil = system.currentTick + ticks;
+}
+export function noteEyeSlit(state, ticks = 60) {
+  const now = system.currentTick;
   if (now - (state.eyeHitTick || -9999) <= 200) {
     state.eyeHitCount = (state.eyeHitCount || 0) + 1;
   } else {
@@ -202,50 +249,3 @@ export function tickBoryaFast(tick) {
         const safe = findSafeSpotNear(owner.dimension, owner.location);
         try { borya.teleport(safe, { dimension: owner.dimension }); } catch {}
       }
-      return;
-    }
-
-    const dOwner = dist(borya.location, owner.location);
-    const ownerUnderground = owner.location.y < 52;
-    if (ownerUnderground && !state.borya.mineUnlocked) {
-      state.task = "watching";
-      if (dOwner > 14 && dOwner < 40) {
-        sayText(borya, LANG["mcfriend.follow.mine"] || "Borya is afraid of the dark and won't go into mines yet.", {
-          cooldownKey: "afraid_mine",
-          cooldownTicks: 300
-        });
-      }
-      return;
-    }
-
-    if (dOwner > 26) {
-      if (state.tired) {
-        say(borya, "tired_follow", { cooldownTicks: 240 });
-      } else if (!isAngry(state, tick)) {
-        // Issue 4: gentle rescue teleport 3 blocks behind the player's facing,
-        // onto solid ground, never straight into the player's hitbox.
-        const safe = findGroundBehindPlayer(owner, 3.0);
-        try { borya.teleport(safe, { dimension: owner.dimension }); } catch {}
-      }
-    } else if (dOwner > 3.5 && !state.tired && !isAngry(state, tick)) {
-      state.task = "follow";
-    }
-  }
-}
-
-function checkWallingTrap(borya, state, owner, tick) {
-  if (state.sleeping || state.fainted || state.leftForever) return;
-  const dim = borya.dimension;
-  const bx = Math.floor(borya.location.x);
-  const by = Math.floor(borya.location.y);
-  const bz = Math.floor(borya.location.z);
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  let blockedSides = 0;
-  for (const [dx, dz] of dirs) {
-    try {
-      const f = dim.getBlock({ x: bx + dx, y: by, z: bz + dz });
-      const h = dim.getBlock({ x: bx + dx, y: by + 1, z: bz + dz });
-      if ((f && f.isSolid) || (h && h.isSolid)) blockedSides++;
-    } catch {}
-  }
-  let roofSolid = false;

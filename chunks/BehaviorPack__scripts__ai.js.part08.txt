@@ -1,4 +1,39 @@
 # BehaviorPack/scripts/ai.js lines 1751-2000
+      nx /= nLen;
+      nz /= nLen;
+
+      // Also hop if the side path steps up one block.
+      const sFoot = dim.getBlock({ x: Math.floor(loc.x + nx * 0.8), y: by, z: Math.floor(loc.z + nz * 0.8) });
+      const sHead = dim.getBlock({ x: Math.floor(loc.x + nx * 0.8), y: by + 1, z: Math.floor(loc.z + nz * 0.8) });
+      if (sFoot && sFoot.isSolid && isPassable(sHead) && canJump) shouldJump = true;
+    } else if (gapAhead) {
+      // Issue 6: parkour-jump small gaps, otherwise bridge a deep chasm.
+      if (!gapDeep && canJump) {
+        shouldJump = true;
+      } else if (gapDeep && grounded && tick - lastBridgeTick >= 6) {
+        const material = findPlaceableStack(entity);
+        const bridgePos = { x: Math.floor(loc.x + nx * 1.0), y: Math.floor(loc.y) - 1, z: Math.floor(loc.z + nz * 1.0) };
+        if (material && placeBridgeAt(entity, bridgePos, material.id)) {
+          lastBridgeTick = tick;
+          showHeldItem(entity, material.id);
+        }
+      }
+    } else if (targetPos.y > loc.y + 0.6 && horiz < 2.5 && canJump) {
+      shouldJump = true;
+    }
+  } catch {}
+
+  // Task 2: do not overwrite head/body rotation every tick. Nudge the body
+  // toward the heading at most every 4 ticks when the delta is significant,
+  // so minecraft:lookat can lead turns with the head first.
+  try {
+    const yaw = (Math.atan2(-nx, nz) * 180) / Math.PI;
+    const cur = entity.getRotation().y;
+    const delta = ((yaw - cur + 540) % 360) - 180;
+    if (Math.abs(delta) > 8 && tick - lastRotateTick >= 4) {
+      lastRotateTick = tick;
+      entity.setRotation({ x: 0, y: cur + delta * 0.6 });
+    }
   } catch {}
 
   // Task 2: shared knockback helper (also clamps horizontal speed to 0.34).
@@ -68,7 +103,6 @@ export function checkBoryaMilestones(borya, state) {
 
   if (!state.borya.fightUnlocked && (pts >= 1800 || tActs >= 8)) {
     state.borya.fightUnlocked = true;
-    state.borya.points += 1;
     playBoryaSound(borya, "borya.skills.riser");
     sayText(borya, "Borya unlocked Combat! Open [K] Skills -> Fight to teach him swords and armor.", {
       cooldownKey: "unlock_fight",
@@ -79,7 +113,6 @@ export function checkBoryaMilestones(borya, state) {
 
   if (!state.borya.gatheringUnlocked && (pts >= 3600 || tActs >= 14)) {
     state.borya.gatheringUnlocked = true;
-    state.borya.points += 1;
     playBoryaSound(borya, "borya.skills.purr");
     sayText(borya, "Borya unlocked Gathering! He can now craft basic tools and iron gear on his own.", {
       cooldownKey: "unlock_gathering",
@@ -95,7 +128,6 @@ export function checkBoryaMilestones(borya, state) {
 
   if (expectedTools > state.borya.toolsTier) {
     state.borya.toolsTier = expectedTools;
-    state.borya.points += 1;
     const names = ["", "Wooden", "Stone & Gold", "Iron", "Diamond", "Netherite"];
     playBoryaSound(borya, "borya.skills.purr");
     sayText(borya, `Borya's Tools milestone advanced to ${names[expectedTools]}!`, {
@@ -180,6 +212,12 @@ export function handleBoryaDroppedItems(borya, state, tick) {
       if (state.meters.hunger < 8.5) {
         feedBoryaFromBag(borya, state);
       }
+      // Just handed over: eat it now instead of letting it sit in the bag.
+      // One bite normally, two when starving, so a whole stack is never eaten.
+      const maxBites = state.meters.hunger < 4 ? 2 : 1;
+      for (let bite = 0; bite < maxBites; bite++) {
+        if (!feedBoryaFromBag(borya, state)) break;
+      }
     } else if (res.perm.category === "pickaxe") {
       say(borya, "gift_pickaxe_thanks", { cooldownTicks: 60 });
     } else if (res.perm.category === "axe") {
@@ -211,41 +249,3 @@ export function feedBoryaFromBag(borya, state) {
   }
   if (bestIdx === -1) return false;
 
-  const chosen = container.getItem(bestIdx);
-  if (chosen.amount <= 1) container.setItem(bestIdx, undefined);
-  else {
-    chosen.amount -= 1;
-    container.setItem(bestIdx, chosen);
-  }
-  state.meters.hunger = clampMeter(state.meters.hunger + bestVal);
-  try {
-    const hp = borya.getComponent(EntityComponentTypes.Health);
-    if (hp) hp.setCurrentValue(Math.min(hp.effectiveMax, hp.currentValue + bestVal));
-  } catch {}
-  playBoryaSound(borya, "minecraft:random.eat");
-  refreshBagSummary(borya, state);
-  saveState();
-  return true;
-}
-
-function findNearestBlock(dim, center, yRadius, xzRadius, predicate) {
-  const cx = Math.floor(center.x);
-  const cy = Math.floor(center.y);
-  const cz = Math.floor(center.z);
-  const maxR = Math.min(xzRadius, 9);
-  const maxY = Math.min(yRadius, 4);
-  for (let r = 1; r <= maxR; r++) {
-    for (let dx = -r; dx <= r; dx++) {
-      for (let dz = -r; dz <= r; dz++) {
-        if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
-        for (let dy = -maxY; dy <= maxY; dy++) {
-          const pos = { x: cx + dx, y: cy + dy, z: cz + dz };
-          try {
-            const blk = dim.getBlock(pos);
-            if (blk && predicate(blk, pos)) {
-              return { block: blk, pos };
-            }
-          } catch {}
-        }
-      }
-    }

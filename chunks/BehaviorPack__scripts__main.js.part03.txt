@@ -1,4 +1,48 @@
-# BehaviorPack/scripts/main.js lines 501-579
+# BehaviorPack/scripts/main.js lines 501-623
+  const state = getState();
+  const borya = findBoryaEntity(state);
+  if (!borya) return;
+
+  const dead = ev.deadEntity;
+  if (!dead || dead.dimension.id !== borya.dimension.id) return;
+  if (dead.id === borya.id) {
+    try { dead.dimension.playSound("borya.die", dead.location, { volume: 1.0, pitch: 1.0 }); } catch {}
+    return;
+  }
+  const d = dist(borya.location, dead.location);
+
+  if (HOSTILE_MOBS.has(dead.typeId) && d <= 16 && ev.damageSource?.damagingEntity?.id === borya.id) {
+    try { noteEyeHappy(state, 80); } catch {}
+    state.trustActions += 1;
+    if (state.borya.fightUnlocked) {
+      const weight = NO_FIGHT_XP.has(dead.typeId) ? 0 : (FIGHT_XP_WEIGHTS[dead.typeId] ?? 50);
+      if (weight > 0) awardFightXp(borya, state, weight);
+    } else if (state.trustReady) {
+      state.borya.fightUnlocked = true;
+      syncBoryaBehavior(borya, state);
+      playBoryaSound(borya, "borya.skills.riser");
+      sayText(borya, "Borya learned Combat from fighting beside you! Open [K] Skills -> Fight.");
+    }
+    saveState();
+  }
+
+  if (PASSIVE_PREY.has(dead.typeId) && ev.damageSource?.damagingEntity?.id === borya.id) {
+    state.lastHuntedPos = { ...dead.location };
+    state.lastHuntedTick = system.currentTick;
+    saveState();
+  }
+});
+
+// 12. Periodic AI Loops & Bow Ranged Support
+let bowCooldownTick = 0;
+
+system.runInterval(() => {
+  const tick = system.currentTick;
+  tickBoryaFast(tick);
+
+  // Ranged Bow skill support + Meat Theft detection
+  const state = getState();
+  const borya = findBoryaEntity(state);
   if (!borya || !borya.isValid || state.fainted || state.sleeping) return;
 
   // Bow attack if unlocked & holding bow

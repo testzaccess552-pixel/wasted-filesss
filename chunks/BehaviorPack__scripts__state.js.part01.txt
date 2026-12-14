@@ -7,8 +7,9 @@ export const BORYA_ENTITY_ID = "borya:borya";
 export const BORYA_TAG = "borya_companion";
 export const BOOK_ITEM_ID = "borya:companion_book";
 
-// Fight XP thresholds per level from FightProgress.java
-export const FIGHT_XP_THRESHOLDS = [2, 3, 4, 5, 6, 8, 11, 15, 20, 27, 36, 48, 64, 85, 113];
+// Fight XP thresholds per level from FightProgress.java:
+// ЗОМБИ_НА_УРОВЕНЬ[level] * 6
+export const FIGHT_XP_THRESHOLDS = [12, 18, 24, 30, 36, 48, 66, 90, 120, 162, 216, 282, 378, 504, 672];
 // Mine XP thresholds per level from MineProgress.java
 export const MINE_XP_THRESHOLDS = [30, 40, 54, 72, 96, 128, 170, 226, 300];
 
@@ -248,4 +249,3 @@ export function saveState() {
     }
     world.setDynamicProperty(STATE_KEY, JSON.stringify(cachedState));
   } catch (e) {
-    // Ignore transient save errors

@@ -92,6 +92,27 @@ export const HOSTILE_MOBS = new Set([
 
 export const LOG_BLOCKS = new Set([...LOG_ITEMS]);
 
+// Fight XP per kill: the mob WEIGHT from FightProgress.java, not a flat 1.
+// Anything hostile that is not listed here is worth 50.
+export const FIGHT_XP_WEIGHTS = {
+  "minecraft:zombie": 6, "minecraft:husk": 6, "minecraft:drowned": 6,
+  "minecraft:zombie_baby": 8,
+  "minecraft:skeleton": 6, "minecraft:stray": 6, "minecraft:bogged": 6,
+  "minecraft:cave_spider": 8,
+  "minecraft:spider": 4, "minecraft:wolf": 4,
+  "minecraft:slime": 2,
+  "minecraft:silverfish": 2, "minecraft:endermite": 2, "minecraft:goat": 2,
+  "minecraft:witch": 16, "minecraft:polar_bear": 16, "minecraft:guardian": 16,
+  "minecraft:zombified_piglin": 16, "minecraft:vex": 16,
+  "minecraft:vindicator": 30, "minecraft:enderman": 30, "minecraft:evoker": 30,
+  "minecraft:iron_golem": 5
+};
+// Never worth fighting: no XP even if one dies nearby.
+export const NO_FIGHT_XP = new Set([
+  "minecraft:bee", "minecraft:warden", "minecraft:wither",
+  "minecraft:ender_dragon", "minecraft:elder_guardian", "minecraft:phantom"
+]);
+
 // ---------------------------------------------------------------------------
 // Issue 7: block hardness + tool speed tables for progressive, tool-scaled mining
 // ---------------------------------------------------------------------------
@@ -170,6 +191,13 @@ function deductToolDurability(borya, state) {
 const SCRIPT_WALK_SPEED = 0.21591;
 const SCRIPT_SPRINT_SPEED = 0.2806;
 const SCRIPT_COMMAND_SPEED = 0.21591;
+
+// Crouching is exactly half of whatever pace is active. This is the ONLY place
+// the crouch multiplier is applied; component groups must not halve it too.
+const CROUCH_SPEED_MULT = 0.5;
+function crouchSpeed (state, speed) {
+  return state && state.crouching ? speed * CROUCH_SPEED_MULT : speed;
+}
 
 const VALUABLE_GIFT_TAGS = {
   "minecraft:totem_of_undying": "totem",
@@ -805,14 +833,21 @@ function equipToolForTask(borya, state, kind) {
 function faceTarget(borya, targetPos) {
   if (!borya || !borya.isValid || !targetPos) return false;
   const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
+  // lookAt is the only call that feeds query.target_*_rotation, which drives the
+  // layered head_turn animation. Keep re-applying it every tick it is called.
   try {
     borya.lookAt(center);
-    return true;
   } catch {}
+  // Also aim the body, so the block stays in view when lookAt is unavailable.
   try {
     const loc = borya.location;
-    const yaw = (Math.atan2(-(center.x - loc.x), center.z - loc.z) * 180) / Math.PI;
-    borya.setRotation({ x: 0, y: yaw });
+    const dx = center.x - loc.x;
+    const dy = center.y - (loc.y + 1.4);
+    const dz = center.z - loc.z;
+    const horiz = Math.sqrt(dx * dx + dz * dz);
+    const yaw = (Math.atan2(-dx, dz) * 180) / Math.PI;
+    const pitch = -(Math.atan2(dy, horiz) * 180) / Math.PI;
+    borya.setRotation({ x: Math.max(-90, Math.min(90, pitch)), y: yaw });
     return true;
   } catch (err) {
     console.warn(`[Borya] could not face ${JSON.stringify(targetPos)}: ${err}`);
@@ -850,7 +885,7 @@ function runBreakCycle(borya, state, order, targetPos, tick, opts = {}) {
     return false;
   }
 
-  // The target disappeared (someone else mined it) â€” drop the cycle.
+  // The target disappeared (someone else mined it) — drop the cycle.
   try {
     const blk = borya.dimension.getBlock(targetPos);
     const stillThere = blk && (
@@ -1000,8 +1035,8 @@ function trackStuck(borya, state, tick, targetPos) {
 // Strict reach limits (Phase 2 Fix 1).
 // REACH_HARD   - Borya may never touch a target farther away than this.
 // REACH_APPROACH - the A* goal radius: Borya paths to a stand cell this close.
-const REACH_HARD = 3.8;
-const REACH_APPROACH = 3.2;
+const REACH_HARD = 2.8;
+const REACH_APPROACH = 2.4;
 // Kept for backwards compatibility with older call sites.
 const REACH_DISTANCE = REACH_HARD;
 
@@ -1409,7 +1444,7 @@ function posKey(pos) {
  */
 export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
   if (!borya || !borya.isValid || !targetPos) return false;
-  if (state && state.crouching) speed *= 0.5;
+  speed = crouchSpeed(state, speed);
   const dim = borya.dimension;
   const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
   const d = dist(borya.location, center);
@@ -1484,7 +1519,7 @@ export function approachTarget(borya, state, targetPos, tick, speed = SCRIPT_COM
  */
 export function pathStepToward(borya, state, targetPos, tick, speed = SCRIPT_COMMAND_SPEED) {
   if (!borya || !borya.isValid || !targetPos) return null;
-  if (state && state.crouching) speed *= 0.5;
+  speed = crouchSpeed(state, speed);
   const dim = borya.dimension;
   const center = { x: targetPos.x + 0.5, y: targetPos.y + 0.5, z: targetPos.z + 0.5 };
   if (dist(borya.location, center) <= REACH_HARD) {
@@ -1817,7 +1852,6 @@ export function checkBoryaMilestones(borya, state) {
 
   if (!state.borya.fightUnlocked && (pts >= 1800 || tActs >= 8)) {
     state.borya.fightUnlocked = true;
-    state.borya.points += 1;
     playBoryaSound(borya, "borya.skills.riser");
     sayText(borya, "Borya unlocked Combat! Open [K] Skills -> Fight to teach him swords and armor.", {
       cooldownKey: "unlock_fight",
@@ -1828,7 +1862,6 @@ export function checkBoryaMilestones(borya, state) {
 
   if (!state.borya.gatheringUnlocked && (pts >= 3600 || tActs >= 14)) {
     state.borya.gatheringUnlocked = true;
-    state.borya.points += 1;
     playBoryaSound(borya, "borya.skills.purr");
     sayText(borya, "Borya unlocked Gathering! He can now craft basic tools and iron gear on his own.", {
       cooldownKey: "unlock_gathering",
@@ -1844,7 +1877,6 @@ export function checkBoryaMilestones(borya, state) {
 
   if (expectedTools > state.borya.toolsTier) {
     state.borya.toolsTier = expectedTools;
-    state.borya.points += 1;
     const names = ["", "Wooden", "Stone & Gold", "Iron", "Diamond", "Netherite"];
     playBoryaSound(borya, "borya.skills.purr");
     sayText(borya, `Borya's Tools milestone advanced to ${names[expectedTools]}!`, {
@@ -1928,6 +1960,12 @@ export function handleBoryaDroppedItems(borya, state, tick) {
       }
       if (state.meters.hunger < 8.5) {
         feedBoryaFromBag(borya, state);
+      }
+      // Just handed over: eat it now instead of letting it sit in the bag.
+      // One bite normally, two when starving, so a whole stack is never eaten.
+      const maxBites = state.meters.hunger < 4 ? 2 : 1;
+      for (let bite = 0; bite < maxBites; bite++) {
+        if (!feedBoryaFromBag(borya, state)) break;
       }
     } else if (res.perm.category === "pickaxe") {
       say(borya, "gift_pickaxe_thanks", { cooldownTicks: 60 });
@@ -2425,7 +2463,7 @@ function stepActiveOrder(borya, state, tick) {
       });
       if (!found) {
         if (order.progress > 0) { beginDelivery(borya, state, order, tick, "go_mining"); return; }
-        sayText(borya, "I don't see any ores I can mine right here â€” lead me closer to a vein!", {
+        sayText(borya, "I don't see any ores I can mine right here — lead me closer to a vein!", {
           cooldownKey: "mine_no_vein"
         });
         finishOrder(borya, state, "idle");
@@ -2489,7 +2527,7 @@ function stepActiveOrder(borya, state, tick) {
 
             state.meters.energy = clampMeter(state.meters.energy - 0.16);
             refreshBagSummary(borya, state);
-            awardMineXp(borya, state, 5);
+            awardMineXp(borya, state, 1);
             order.progress += 1;
           }
         } catch {}
@@ -2585,13 +2623,21 @@ export function tickBoryaMove(tick) {
 
     if (wantSprint !== lastSprintFlag) {
       lastSprintFlag = wantSprint;
-      try {
-        borya.triggerEvent(wantSprint ? "borya:set_sprint" : "borya:clear_sprint");
-      } catch {}
+      if (!state.crouching) {
+        try {
+          borya.triggerEvent(wantSprint ? "borya:set_sprint" : "borya:clear_sprint");
+        } catch {}
+      }
     }
 
     // Issue 4: distance-capped pacing so native follow never hyper-sprints.
-    if (dOwner <= 10 && lastPaceKey !== "walk") {
+    // Skipped while crouching so borya:pose_crouch keeps the halved speed, and
+    // the pace keys are cleared so the right pace re-applies the tick after the
+    // crouch ends.
+    if (state.crouching) {
+      lastPaceKey = "";
+      lastSprintFlag = false;
+    } else if (dOwner <= 10 && lastPaceKey !== "walk") {
       lastPaceKey = "walk";
       try { borya.triggerEvent("borya:set_speed_walk"); } catch {}
     } else if (dOwner > 10 && dOwner <= 25 && lastPaceKey !== "jog") {
@@ -2622,6 +2668,7 @@ export function tickBoryaMove(tick) {
     // Match player speed, but never exceed player-sprint pace while catching up.
     let speed = wantSprint ? SCRIPT_SPRINT_SPEED : SCRIPT_WALK_SPEED;
     if (dOwner > 6.0) speed = Math.min(SCRIPT_SPRINT_SPEED, speed + Math.min(0.02, (dOwner - 6.0) * 0.002));
+    speed = crouchSpeed(state, speed);
 
     // Lead the moving player slightly so Borya keeps pace instead of lagging.
     const leadX = owner.location.x + ownerVel.x * 3.5;
@@ -3100,7 +3147,8 @@ export const EXPRESSION_CURIOUS = 5;
 
 const vibeState = {
   expression: EXPRESSION_NORMAL,
-  crouchUntil: 0
+  crouchUntil: 0,
+  crouchApplied: false
 };
 
 const afkState = {
@@ -3148,6 +3196,17 @@ export function tickAmbience(borya, state, tick) {
   // Crouch: property drives animation.borya.crouch (native route via isSneaking is off by default).
   const crouchProp = NATIVE_CROUCH ? 0 : (crouching ? 1 : 0);
   setPropertySafe(borya, "borya:crouch", crouchProp);
+  // Speed while crouching is owned by the script (crouchSpeed): the pose group
+  // only carries the pose, so pace/sprint events are suppressed instead.
+  if (crouching) {
+    try { borya.triggerEvent("borya:set_crouch"); } catch {}
+  } else if (vibeState.crouchApplied) {
+    try { borya.triggerEvent("borya:clear_crouch"); } catch {}
+    // Re-apply the correct pace on the first tick after the crouch ends.
+    lastPaceKey = "";
+    lastSprintFlag = false;
+  }
+  vibeState.crouchApplied = crouching;
 
   // --- expression -------------------------------------------------------
   let expr = EXPRESSION_NORMAL;
@@ -3234,7 +3293,9 @@ export function tickBoryaSlow(tick) {
   tickAmbience(borya, state, tick);
   maybeEyeComment(borya, state, tick);
   // Gates the native look_at_target controller so faceTarget/lookAt survive while Borya works.
-  setPropertySafe(borya, "borya:busy", state.activeOrder ? 1 : 0);
+  // Mining is excluded: the head must keep aiming at the block being mined.
+  const mining = Boolean(state.activeOrder) && /mine|chop/.test(state.activeOrder?.type || "");
+  setPropertySafe(borya, "borya:busy", state.activeOrder && !mining ? 1 : 0);
   reconcileSeat(borya, state);
   if (tick % 100 === 0) sweepOrphanSeats(state);
 
