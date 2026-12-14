@@ -53,8 +53,8 @@
     {
       "path": "BehaviorPack/manifest.json",
       "kind": "text",
-      "bytes": 998,
-      "lines": 52,
+      "bytes": 1125,
+      "lines": 60,
       "raw": "raw/BehaviorPack/manifest.json",
       "chunks": [
         "chunks/BehaviorPack__manifest.json.part01.txt"
